@@ -64,6 +64,8 @@ def matches(text: str) -> bool:
         return False
     if any(re.search(p, t) for p in HIGH_PRIORITY):
         return True
+    if "forbidden planet" in t and any(re.search(p, t) for p in DC_WORDS):
+        return True
     return any(re.search(p, t) for p in DC_WORDS) and any(
         re.search(p, t) for p in COLLECTABLE_WORDS
     )

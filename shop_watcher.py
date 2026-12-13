@@ -29,7 +29,11 @@ PRODUCT_RE = re.compile(r'href="(/(\d+)-([a-z0-9-]+)/?)(?:\?[^"]*)?"')
 
 
 def fetch(url: str) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (comic-watcher)"})
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-GB,en;q=0.9",
+    })
     return urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "ignore")
 
 
@@ -43,9 +47,10 @@ def worth_alerting(slug_text: str, implies_dc: bool) -> bool:
 
 
 def main() -> None:
-    first_run = not SEEN_FILE.exists()
-    seen = set(json.loads(SEEN_FILE.read_text())) if not first_run else set()
+    seen = set(json.loads(SEEN_FILE.read_text())) if SEEN_FILE.exists() else set()
+    first_run = not seen  # an empty baseline counts as a first run
     new_seen = set(seen)
+    any_page_ok = False
 
     for label, url, implies_dc in PAGES:
         try:
@@ -54,6 +59,7 @@ def main() -> None:
             print(f"! {label} failed: {e}")
             continue
 
+        any_page_ok = True
         found = {m.group(2): (m.group(1), m.group(3)) for m in PRODUCT_RE.finditer(html)}
         print(f"{label}: {len(found)} products on page")
 
@@ -68,6 +74,9 @@ def main() -> None:
                 print(f"ALERT [{label}] {title}")
                 push(f"{label}: new listing", title, BASE + path)
 
+    if not any_page_ok:
+        print("No pages could be read, so nothing was saved.")
+        return
     SEEN_FILE.write_text(json.dumps(sorted(new_seen)[-5000:]))
     if first_run:
         print("First run: saved existing products. Alerts start next run.")
