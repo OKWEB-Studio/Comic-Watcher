@@ -103,7 +103,46 @@ def push(title: str, message: str, link: str) -> None:
     urllib.request.urlopen(req, timeout=15)
 
 
+def run_test() -> None:
+    """Send the most recent matching stories to your phone so you can see it working.
+    Doesn't touch the seen list, so it won't affect real alerts."""
+    import time
+    items = []
+    ok_feeds = 0
+    for source, url in FEEDS.items():
+        try:
+            feed = feedparser.parse(url, agent="Mozilla/5.0 comic-watcher")
+        except Exception as e:
+            print(f"! {source} failed: {e}")
+            continue
+        if not feed.entries:
+            print(f"! {source}: no entries")
+            continue
+        ok_feeds += 1
+        for entry in feed.entries[:40]:
+            stamp = entry.get("published_parsed") or entry.get("updated_parsed")
+            when = time.mktime(stamp) if stamp else 0
+            text = f"{entry.get('title', '')} {entry.get('summary', '')}"
+            items.append((when, source, entry, matches(text)))
+
+    items.sort(key=lambda x: x[0], reverse=True)
+    hits = [i for i in items if i[3]][:5]
+    label = "Latest matching story"
+    if not hits:  # nothing matched, so show the newest stories so you can see it's alive
+        hits = items[:5]
+        label = "Latest story (no keyword match yet)"
+
+    push("Comic watcher test", f"Working! {ok_feeds} of {len(FEEDS)} feeds readable. Sending {len(hits)} recent stories.", "https://github.com")
+    for _, source, entry, _m in hits:
+        push(f"{label} - {source}: {entry.get('title', '')}", entry.get("title", ""), entry.get("link", ""))
+    print(f"Test sent: {ok_feeds}/{len(FEEDS)} feeds ok, {len(hits)} stories pushed.")
+
+
 def main() -> None:
+    if os.environ.get("TEST_MODE") == "1":
+        run_test()
+        return
+
     seen = set(json.loads(SEEN_FILE.read_text())) if SEEN_FILE.exists() else set()
     new_seen = set(seen)
 
