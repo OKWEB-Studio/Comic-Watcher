@@ -17,6 +17,20 @@ poly bags appears. Tap the notification to open the story.
 5. To test the phone link, run in any browser or terminal:
    `curl -d "test" ntfy.sh/YOUR-TOPIC`
 
+## The website (history, search, saved stories)
+
+Every run, `watcher.py` saves every story it sees (matched or not) to
+`docs/stories.json`, and `docs/index.html` shows them: filter by tag, search,
+pick a source or time range, star stories to keep, and see a dot on anything new
+since your last visit. "Relevant" hides the movie/TV noise, and "Everything" shows
+it all, so nothing is ever lost.
+
+To switch it on (once): in the repo go to **Settings > Pages**, set **Source** to
+"Deploy from a branch", pick branch **main** and folder **/docs**, and save. After a
+minute the site is at `https://<your-account-or-org>.github.io/Comic-Watcher/`.
+Note: Pages on a *private* repo needs a paid GitHub plan. Making the repo public is
+fine, since your ntfy topic lives in GitHub Secrets and never in the code.
+
 ## Forbidden Planet watching
 
 `shop_watcher.py` checks Forbidden Planet's DC, Signed and Exclusives & Variants

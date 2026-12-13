@@ -4,11 +4,13 @@ Checks RSS feeds for DC / Justice League news, signed editions, mystery bags etc
 and sends a push notification to your phone via ntfy.sh when something new matches.
 """
 
+import html
 import json
 import os
 import re
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 import feedparser  # pip install feedparser
@@ -50,45 +52,115 @@ FEEDS = {
 # Push priority for EVERY alert: "default", "high" or "urgent" (urgent = loudest).
 ALERT_PRIORITY = "urgent"
 
-# Things that make a story worth a ping. Case-insensitive.
-# HIGH = always alert. Everything else needs a DC word AND a collectable word.
+# ---------------------------------------------------------------------------
+# WHAT COUNTS AS WORTH A PING  (all case-insensitive; edit freely)
+# Each alert gets a tag in its title so you can see WHY it fired:
+#   [SPECIAL]    signed / mystery bag / winter special etc. (always alerts)
+#   [COLLECT]    a DC story that mentions a variant, exclusive, foil, pre-order...
+#   [YOUR TITLE] news about a series you collect
+#   [EVENT]      an event / crossover / relaunch / announcement in the DC family
+# ---------------------------------------------------------------------------
+
+# 1. Always alert. Specific enough to never be noise.
 HIGH_PRIORITY = [
-    r"justice league",
-    r"snyder",
-    r"signed (edition|variant|copy|copies)",
-    r"mystery (bag|pack)",
+    r"signed (edition|variant|copy|copies|bookplate)",
+    r"signed by",
+    r"signing",
+    r"mystery (bag|pack|box)",
     r"poly ?bag",
     r"winter special",
+    r"justice league unlimited",
+    r"absolute (flash|batman|green arrow)",
+    r"detective comics",
+    r"\bdc k\.?o\.?(?!\w)",
+    r"snyder",
 ]
 
-DC_WORDS = [r"\bdc\b", r"dc comics", r"batman", r"superman", r"wonder woman", r"flash", r"absolute"]
+# 2. Series you collect that are too common to alert on alone (a bare "Batman"
+#    is in every film story), so they need a comic-ish word nearby.
+BROAD_TITLES = [r"\bbatman\b", r"\bthe flash\b", r"\bjustice league\b", r"\bgreen arrow\b"]
+COMIC_CONTEXT = [
+    r"comic", r"issue", r"#\d", r"variant", r"cover", r"dc comics", r"graphic novel",
+    r"hardcover", r"omnibus", r"paperback", r"\btpb\b", r"writer", r"artist",
+    r"solicit", r"preview", r"collected", r"volume", r"relaunch", r"ongoing",
+]
+
+# 3. The wider DC family you follow (Superman and Batman families, Lanterns, Titans...).
+DC_FAMILY = [
+    r"\bdc\b", r"dc comics", r"dc all in", r"absolute universe",
+    # Batman family
+    r"batman", r"nightwing", r"\brobin\b", r"batgirl", r"batwoman", r"catwoman",
+    r"harley quinn", r"\bjoker\b", r"gotham", r"red hood", r"birds of prey", r"batman family",
+    # Superman family
+    r"superman", r"supergirl", r"superboy", r"lois lane", r"krypton", r"\bzod\b",
+    r"action comics", r"jimmy olsen", r"metropolis", r"lex luthor", r"bizarro",
+    # Lanterns, Titans, League and friends
+    r"green lantern", r"lanterns?\b", r"sinestro", r"green arrow", r"titans",
+    r"justice league", r"wonder woman", r"aquaman", r"shazam", r"martian manhunter",
+    r"\bthe flash\b", r"wally west", r"barry allen", r"jay garrick",
+]
+
+# Things that make DC news an "event" you'd want to know about, by TYPE not name.
+EVENT_WORDS_STRICT = [
+    r"\bevent\b", r"crossover", r"tie-?ins?", r"relaunch", r"reboot", r"mini-?series",
+    r"limited series", r"one-?shot", r"\bannual\b", r"anniversary", r"finale",
+    r"new series", r"takeover", r"crisis", r"\bwar\b", r"\bsaga\b", r"giant-?size",
+    r"holiday special", r"\bspecial\b", r"launch", r"kicks? off", r"first look", r"#1\b",
+]
+EVENT_WORDS_LOOSE = [
+    r"announce[sd]?", r"reveal(s|ed)?", r"returns?", r"teases?", r"coming", r"debut",
+    r"\barc\b", r"storyline", r"villain", r"new creative team", r"solicitations?",
+]
+# "wide" = strict + loose words (more alerts).  "focused" = strict words only.
+EVENT_SENSITIVITY = "wide"
+
 COLLECTABLE_WORDS = [
     r"special edition", r"signed", r"signing", r"variant", r"exclusive",
     r"mystery", r"poly", r"limited edition", r"pre-?order", r"foil", r"slipcase",
+    r"bookplate", r"virgin cover", r"trade dress",
 ]
 
-# Words that mean it's probably just a movie/TV story, not a comic release.
-# Remove this list if you want those too.
-IGNORE = [r"box office", r"trailer", r"casting", r"streaming"]
+# Probably a film / TV / game story, not a comic release. Skipped unless it also
+# has a collectable word (signed, mystery bag etc.). Remove words to hear more.
+IGNORE = [
+    r"box office", r"trailer", r"casting", r"streaming", r"\bmovie\b", r"\bfilm\b",
+    r"\bseason \d", r"\bepisode", r"tv series", r"video game", r"arkham", r"\bcast\b",
+    r"\bcosplay", r"\bfunko\b", r"\blego\b",
+]
+
+DC_WORDS = DC_FAMILY  # kept so older code that refers to DC_WORDS still works
 
 SEEN_FILE = Path(__file__).with_name("seen.json")
+STORIES_FILE = Path(__file__).with_name("docs") / "stories.json"  # feeds the website
 
 # ---------------------------------------------------------------------------
 
 
-def matches(text: str) -> bool:
+def _any(patterns, t: str) -> bool:
+    return any(re.search(p, t) for p in patterns)
+
+
+def classify(text: str):
+    """Return a tag explaining why a story is worth a ping, or None to skip it."""
     t = text.lower()
-    if any(re.search(p, t) for p in IGNORE) and not any(
-        re.search(p, t) for p in [r"signed", r"mystery", r"poly", r"special edition"]
-    ):
-        return False
-    if any(re.search(p, t) for p in HIGH_PRIORITY):
-        return True
-    if "forbidden planet" in t and any(re.search(p, t) for p in DC_WORDS):
-        return True
-    return any(re.search(p, t) for p in DC_WORDS) and any(
-        re.search(p, t) for p in COLLECTABLE_WORDS
-    )
+    collectable = _any(COLLECTABLE_WORDS, t) or _any([r"mystery", r"poly"], t)
+    if _any(IGNORE, t) and not collectable:
+        return None
+    if _any(HIGH_PRIORITY, t):
+        return "SPECIAL"
+    is_dc = _any(DC_FAMILY, t)
+    if collectable and (is_dc or "forbidden planet" in t):
+        return "COLLECT"
+    if _any(BROAD_TITLES, t) and _any(COMIC_CONTEXT, t):
+        return "YOUR TITLE"
+    events = EVENT_WORDS_STRICT + (EVENT_WORDS_LOOSE if EVENT_SENSITIVITY == "wide" else [])
+    if is_dc and _any(events, t):
+        return "EVENT"
+    return None
+
+
+def matches(text: str) -> bool:
+    return classify(text) is not None
 
 
 def push(title: str, message: str, link: str) -> bool:
@@ -146,20 +218,53 @@ def run_test() -> None:
             stamp = entry.get("published_parsed") or entry.get("updated_parsed")
             when = time.mktime(stamp) if stamp else 0
             text = f"{entry.get('title', '')} {entry.get('summary', '')}"
-            items.append((when, source, entry, matches(text)))
+            items.append((when, source, entry, classify(text)))
 
     items.sort(key=lambda x: x[0], reverse=True)
     hits = [i for i in items if i[3]][:5]
-    label = "Latest matching story"
     if not hits:  # nothing matched, so show the newest stories so you can see it's alive
         hits = items[:5]
-        label = "Latest story (no keyword match yet)"
 
     if not push("Comic watcher test", f"Working! {ok_feeds} of {len(FEEDS)} feeds readable. Sending {len(hits)} recent stories.", "https://github.com"):
         raise SystemExit("Could not send the test notification. See the '!' line above for why.")
-    for _, source, entry, _m in hits:
-        push(f"{label} - {source}: {entry.get('title', '')}", entry.get("title", ""), entry.get("link", ""))
+    for _, source, entry, tag in hits:
+        push(f"[{tag or 'NO MATCH YET'}] {source}: {entry.get('title', '')}", entry.get("title", ""), entry.get("link", ""))
     print(f"Test sent: {ok_feeds}/{len(FEEDS)} feeds ok, {len(hits)} stories pushed.")
+
+
+def load_stories() -> dict:
+    try:
+        return {s["id"]: s for s in json.loads(STORIES_FILE.read_text())}
+    except Exception:
+        return {}
+
+
+def make_story(uid, entry, source, tag) -> dict:
+    stamp = entry.get("published_parsed") or entry.get("updated_parsed")
+    published = datetime(*stamp[:6], tzinfo=timezone.utc).isoformat() if stamp else None
+    summary = html.unescape(re.sub(r"<[^>]+>", " ", entry.get("summary", "") or ""))
+    summary = re.sub(r"\s+", " ", summary).strip()[:280]
+    return {
+        "id": uid,
+        "title": html.unescape(entry.get("title", "") or "").strip(),
+        "link": entry.get("link", ""),
+        "source": source,
+        "tag": tag,
+        "published": published,
+        "added": datetime.now(timezone.utc).isoformat(),
+        "summary": summary,
+    }
+
+
+def save_stories(stories: dict) -> None:
+    def when(s):
+        return s.get("published") or s["added"]
+    ordered = sorted(stories.values(), key=when, reverse=True)
+    tagged = [s for s in ordered if s["tag"]][:3000]
+    other = [s for s in ordered if not s["tag"]][:1000]
+    keep = sorted(tagged + other, key=when, reverse=True)
+    STORIES_FILE.parent.mkdir(exist_ok=True)
+    STORIES_FILE.write_text(json.dumps(keep, ensure_ascii=False, separators=(",", ":")))
 
 
 def main() -> None:
@@ -169,6 +274,7 @@ def main() -> None:
 
     seen = set(json.loads(SEEN_FILE.read_text())) if SEEN_FILE.exists() else set()
     new_seen = set(seen)
+    stories = load_stories()
 
     for source, url in FEEDS.items():
         try:
@@ -186,19 +292,25 @@ def main() -> None:
 
         for entry in feed.entries[:40]:
             uid = entry.get("id") or entry.get("link")
-            if not uid or uid in seen:
+            if not uid:
                 continue
-            new_seen.add(uid)
 
             text = f"{entry.get('title', '')} {entry.get('summary', '')}"
-            if matches(text) and not feed_is_new:
+            tag = classify(text)
+            if uid not in stories:  # keep EVERYTHING for the website, matched or not
+                stories[uid] = make_story(uid, entry, source, tag)
+            if uid in seen:
+                continue
+            new_seen.add(uid)
+            if tag and not feed_is_new:
                 print(f"ALERT [{source}] {entry.get('title')}")
-                push(f"{source}: {entry.get('title', '')}", entry.get("title", ""), entry.get("link", ""))
+                push(f"[{tag}] {source}: {entry.get('title', '')}", entry.get("title", ""), entry.get("link", ""))
 
     # A feed's first look just records what's already out there (no flood of pings).
     markers = {s for s in new_seen if s.startswith("__init__:")}
     rest = sorted(new_seen - markers)[-4000:]
     SEEN_FILE.write_text(json.dumps(sorted(markers) + rest))
+    save_stories(stories)
 
 
 if __name__ == "__main__":
