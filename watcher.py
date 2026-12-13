@@ -23,12 +23,30 @@ NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "change-me-to-something-random")
 # Feeds to watch. Open each one in a browser once to check it still works,
 # and add your favourite shops/blogs here.
 FEEDS = {
+    # --- Reddit (often first for signed editions and mystery bags) ---
     "Reddit r/DCcomics": "https://www.reddit.com/r/DCcomics/new/.rss",
     "Reddit r/comicbooks": "https://www.reddit.com/r/comicbooks/new/.rss",
+    "Reddit r/comicbookcollecting": "https://www.reddit.com/r/comicbookcollecting/new/.rss",
+    "Reddit r/ukcomics": "https://www.reddit.com/r/ukcomics/new/.rss",
+    "Reddit search: Forbidden Planet": "https://www.reddit.com/search.rss?q=%22forbidden+planet%22&sort=new",
+    "Reddit search: signed edition": "https://www.reddit.com/search.rss?q=%22signed+edition%22+DC&sort=new",
+    "Reddit search: Justice League special": "https://www.reddit.com/search.rss?q=%22justice+league%22+special+edition&sort=new",
+    # --- Comic news sites ---
     "Bleeding Cool": "https://bleedingcool.com/comics/feed/",
+    "Bleeding Cool DC": "https://bleedingcool.com/comics/comics-publishers/dc-comics/feed/",
+    "Bleeding Cool: Forbidden Planet": "https://bleedingcool.com/tag/forbidden-planet/feed/",
     "CBR": "https://www.cbr.com/feed/",
     "Comicbook.com": "https://comicbook.com/feed/",
+    "Newsarama": "https://www.newsarama.com/feeds.xml",
+    "Downthetubes (UK comics)": "https://downthetubes.net/feed/",
+    "AIPT": "https://aiptcomics.com/feed/",
+    "Comics Beat": "https://www.comicsbeat.com/feed/",
+    "Multiversity": "https://multiversitycomics.com/feed/",
+    "Previews World": "https://www.previewsworld.com/Home/1/1/71/952?format=rss",
 }
+
+# Push priority for EVERY alert: "default", "high" or "urgent" (urgent = loudest).
+ALERT_PRIORITY = "urgent"
 
 # Things that make a story worth a ping. Case-insensitive.
 # HIGH = always alert. Everything else needs a DC word AND a collectable word.
@@ -79,6 +97,7 @@ def push(title: str, message: str, link: str) -> None:
             "Title": title.encode("ascii", "ignore").decode()[:120] or "Comic news",
             "Click": link,  # tapping the notification opens the story
             "Tags": "books",
+            "Priority": ALERT_PRIORITY,
         },
     )
     urllib.request.urlopen(req, timeout=15)
@@ -86,7 +105,6 @@ def push(title: str, message: str, link: str) -> None:
 
 def main() -> None:
     seen = set(json.loads(SEEN_FILE.read_text())) if SEEN_FILE.exists() else set()
-    first_run = not SEEN_FILE.exists()
     new_seen = set(seen)
 
     for source, url in FEEDS.items():
@@ -96,6 +114,13 @@ def main() -> None:
             print(f"! {source} failed: {e}")
             continue
 
+        marker = f"__init__:{source}"
+        feed_is_new = marker not in seen  # first time we've looked at this feed
+        if feed.entries:
+            new_seen.add(marker)
+        else:
+            print(f"! {source}: no entries (feed may be wrong or blocked)")
+
         for entry in feed.entries[:40]:
             uid = entry.get("id") or entry.get("link")
             if not uid or uid in seen:
@@ -103,14 +128,14 @@ def main() -> None:
             new_seen.add(uid)
 
             text = f"{entry.get('title', '')} {entry.get('summary', '')}"
-            if matches(text) and not first_run:
+            if matches(text) and not feed_is_new:
                 print(f"ALERT [{source}] {entry.get('title')}")
                 push(f"{source}: {entry.get('title', '')}", entry.get("title", ""), entry.get("link", ""))
 
-    # First run just records what's already out there so you don't get 100 pings.
-    SEEN_FILE.write_text(json.dumps(sorted(new_seen)[-3000:]))
-    if first_run:
-        print("First run: saved existing stories. Alerts start from the next run.")
+    # A feed's first look just records what's already out there (no flood of pings).
+    markers = {s for s in new_seen if s.startswith("__init__:")}
+    rest = sorted(new_seen - markers)[-4000:]
+    SEEN_FILE.write_text(json.dumps(sorted(markers) + rest))
 
 
 if __name__ == "__main__":
