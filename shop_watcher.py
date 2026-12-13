@@ -1,0 +1,77 @@
+"""
+Forbidden Planet shop watcher.
+Looks at FP's DC, Signed and Exclusives/Variants listing pages, spots NEW products
+(by their product link) and sends a phone push when one looks like your kind of thing.
+Reuses the keyword lists and push() from watcher.py.
+"""
+
+import json
+import re
+import urllib.request
+from pathlib import Path
+
+from watcher import COLLECTABLE_WORDS, HIGH_PRIORITY, push
+
+BASE = "https://forbiddenplanet.com"
+
+# (label, url, implies_dc)  implies_dc=True means every item on that page is DC already
+PAGES = [
+    ("FP DC comics", f"{BASE}/catalog/comics-and-graphic-novels/?tag=universe%3Adc", True),
+    ("FP Signed", f"{BASE}/catalog/comics-and-graphic-novels/?signed=on&sort=relevance&page=1", False),
+    ("FP Exclusives", f"{BASE}/catalog/comics-and-graphic-novels/?tag=promotion%3Aforbidden-planet-exclusives-variants", False),
+]
+
+DC_HINTS = [r"\bdc\b", r"batman", r"superman", r"wonder-?woman", r"flash", r"absolute",
+            r"justice", r"snyder", r"dceased", r"lantern", r"aquaman", r"robin", r"titans"]
+
+SEEN_FILE = Path(__file__).with_name("seen_shop.json")
+PRODUCT_RE = re.compile(r'href="(/(\d+)-([a-z0-9-]+)/?)(?:\?[^"]*)?"')
+
+
+def fetch(url: str) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (comic-watcher)"})
+    return urllib.request.urlopen(req, timeout=25).read().decode("utf-8", "ignore")
+
+
+def worth_alerting(slug_text: str, implies_dc: bool) -> bool:
+    t = slug_text.lower().replace("-", " ")
+    if any(re.search(p, t) for p in HIGH_PRIORITY):
+        return True
+    is_dc = implies_dc or any(re.search(p, t) for p in DC_HINTS)
+    collectable = any(re.search(p, t) for p in COLLECTABLE_WORDS)
+    return is_dc and collectable
+
+
+def main() -> None:
+    first_run = not SEEN_FILE.exists()
+    seen = set(json.loads(SEEN_FILE.read_text())) if not first_run else set()
+    new_seen = set(seen)
+
+    for label, url, implies_dc in PAGES:
+        try:
+            html = fetch(url)
+        except Exception as e:
+            print(f"! {label} failed: {e}")
+            continue
+
+        found = {m.group(2): (m.group(1), m.group(3)) for m in PRODUCT_RE.finditer(html)}
+        print(f"{label}: {len(found)} products on page")
+
+        for pid, (path, slug) in found.items():
+            if pid in seen:
+                continue
+            new_seen.add(pid)
+            if first_run:
+                continue
+            if worth_alerting(slug, implies_dc):
+                title = slug.replace("-", " ").title()
+                print(f"ALERT [{label}] {title}")
+                push(f"{label}: new listing", title, BASE + path)
+
+    SEEN_FILE.write_text(json.dumps(sorted(new_seen)[-5000:]))
+    if first_run:
+        print("First run: saved existing products. Alerts start next run.")
+
+
+if __name__ == "__main__":
+    main()
