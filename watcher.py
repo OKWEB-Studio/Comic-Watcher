@@ -7,6 +7,7 @@ and sends a push notification to your phone via ntfy.sh when something new match
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -18,7 +19,8 @@ import feedparser  # pip install feedparser
 
 # Your private ntfy topic. Make it long and random so nobody else can guess it.
 # Set it as the NTFY_TOPIC secret in GitHub (see README), or paste it here to test.
-NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "change-me-to-something-random")
+PLACEHOLDER_TOPIC = "change-me-to-something-random"
+NTFY_TOPIC = (os.environ.get("NTFY_TOPIC") or PLACEHOLDER_TOPIC).strip()
 
 # Feeds to watch. Open each one in a browser once to check it still works,
 # and add your favourite shops/blogs here.
@@ -89,18 +91,39 @@ def matches(text: str) -> bool:
     )
 
 
-def push(title: str, message: str, link: str) -> None:
+def push(title: str, message: str, link: str) -> bool:
+    """Send a phone notification. Returns True if it was sent."""
+    if not NTFY_TOPIC or NTFY_TOPIC == PLACEHOLDER_TOPIC:
+        print("! NTFY_TOPIC is not set. Add it as a repository secret (Settings > Secrets and variables > Actions).")
+        return False
+    clean_title = re.sub(r"[\r\n]+", " ", title).encode("ascii", "ignore").decode()[:120] or "Comic news"
+    headers = {"Title": clean_title, "Tags": "books", "Priority": ALERT_PRIORITY}
+    if link and link.startswith("http"):
+        headers["Click"] = link  # tapping the notification opens the story
     req = urllib.request.Request(
         f"https://ntfy.sh/{NTFY_TOPIC}",
-        data=message.encode("utf-8"),
-        headers={
-            "Title": title.encode("ascii", "ignore").decode()[:120] or "Comic news",
-            "Click": link,  # tapping the notification opens the story
-            "Tags": "books",
-            "Priority": ALERT_PRIORITY,
-        },
+        data=re.sub(r"[\r\n]+", " ", message).encode("utf-8"),
+        headers=headers,
     )
-    urllib.request.urlopen(req, timeout=15)
+    try:
+        urllib.request.urlopen(req, timeout=15)
+        return True
+    except urllib.error.HTTPError as e:
+        print(f"! Push failed: HTTP {e.code} {e.read()[:200]!r}")
+    except Exception as e:
+        print(f"! Push failed: {e}")
+    return False
+
+
+def get_feed(url: str):
+    """Download a feed with browser-like headers, so fewer sites turn us away."""
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+        "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5",
+        "Accept-Language": "en-GB,en;q=0.9",
+    })
+    data = urllib.request.urlopen(req, timeout=25).read()
+    return feedparser.parse(data)
 
 
 def run_test() -> None:
@@ -111,7 +134,7 @@ def run_test() -> None:
     ok_feeds = 0
     for source, url in FEEDS.items():
         try:
-            feed = feedparser.parse(url, agent="Mozilla/5.0 comic-watcher")
+            feed = get_feed(url)
         except Exception as e:
             print(f"! {source} failed: {e}")
             continue
@@ -132,7 +155,8 @@ def run_test() -> None:
         hits = items[:5]
         label = "Latest story (no keyword match yet)"
 
-    push("Comic watcher test", f"Working! {ok_feeds} of {len(FEEDS)} feeds readable. Sending {len(hits)} recent stories.", "https://github.com")
+    if not push("Comic watcher test", f"Working! {ok_feeds} of {len(FEEDS)} feeds readable. Sending {len(hits)} recent stories.", "https://github.com"):
+        raise SystemExit("Could not send the test notification. See the '!' line above for why.")
     for _, source, entry, _m in hits:
         push(f"{label} - {source}: {entry.get('title', '')}", entry.get("title", ""), entry.get("link", ""))
     print(f"Test sent: {ok_feeds}/{len(FEEDS)} feeds ok, {len(hits)} stories pushed.")
@@ -148,7 +172,7 @@ def main() -> None:
 
     for source, url in FEEDS.items():
         try:
-            feed = feedparser.parse(url, agent="Mozilla/5.0 comic-watcher")
+            feed = get_feed(url)
         except Exception as e:
             print(f"! {source} failed: {e}")
             continue
