@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DC Comic Watch</title>
+<style>
+  :root {
+    --bg: #f4f5f8; --card: #ffffff; --text: #181a22; --muted: #666b7a; --line: #e1e4ec;
+    --accent: #1f5fff;
+    --special: #d9480f; --collect: #7048e8; --title: #1971c2; --event: #2b8a3e; --other: #868e96;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1017; --card: #161b26; --text: #e8eaf1; --muted: #98a0b3; --line: #262d3d;
+      --accent: #5c8dff;
+      --special: #ff8a4c; --collect: #a58bff; --title: #5aaaf0; --event: #5fd07a; --other: #8b93a3;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+           border-bottom: 1px solid var(--line); padding: 14px 16px 10px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: .3px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .controls { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  input[type=search], select { font: inherit; padding: 8px 10px; border-radius: 8px; color: var(--text);
+           border: 1px solid var(--line); background: var(--card); min-width: 0; }
+  input[type=search] { flex: 1 1 200px; }
+  .chips { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; padding-bottom: 2px; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 14px;
+          padding: 6px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  main { max-width: 860px; margin: 0 auto; padding: 8px 16px 60px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 22px 0 8px; }
+  .story { position: relative; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--other);
+           border-radius: 10px; padding: 12px 44px 12px 14px; margin-bottom: 8px; }
+  .story.SPECIAL { border-left-color: var(--special); }
+  .story.COLLECT { border-left-color: var(--collect); }
+  .story.YOUR-TITLE { border-left-color: var(--title); }
+  .story.EVENT { border-left-color: var(--event); }
+  .story a.t { color: var(--text); font-weight: 600; text-decoration: none; }
+  .story a.t:hover { text-decoration: underline; }
+  .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+  .badge { font-size: 11px; font-weight: 700; letter-spacing: .6px; padding: 2px 7px; border-radius: 5px; color: #fff; background: var(--other); }
+  .badge.SPECIAL { background: var(--special); } .badge.COLLECT { background: var(--collect); }
+  .badge.YOUR-TITLE { background: var(--title); } .badge.EVENT { background: var(--event); }
+  .new { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .sum { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .star { position: absolute; right: 8px; top: 8px; border: 0; background: none; font-size: 22px; cursor: pointer;
+          color: var(--muted); line-height: 1; padding: 4px; }
+  .star[aria-pressed=true] { color: #f2b01e; }
+  .empty, .more { text-align: center; color: var(--muted); padding: 30px 10px; }
+  .more button { font: inherit; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--line);
+                 background: var(--card); color: var(--text); cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>DC Comic Watch</h1>
+    <div class="sub" id="sub">Loading…</div>
+    <div class="controls">
+      <input type="search" id="q" placeholder="Search titles, e.g. Absolute Flash, signed, Zod…" aria-label="Search">
+      <select id="src" aria-label="Source"><option value="">All sources</option></select>
+      <select id="age" aria-label="Time range">
+        <option value="0">Any time</option>
+        <option value="1">Last 24 hours</option>
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+      </select>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+</header>
+<main id="list"></main>
+
+<script>
+(function () {
+  var TAGS = [
+    { key: "RELEVANT", label: "Relevant" },
+    { key: "SPECIAL", label: "★ Special" },
+    { key: "COLLECT", label: "Collectables" },
+    { key: "YOUR TITLE", label: "Your titles" },
+    { key: "EVENT", label: "Events" },
+    { key: "SAVED", label: "Saved" },
+    { key: "ALL", label: "Everything" }
+  ];
+  var PAGE = 50;
+  var stories = [], active = "RELEVANT", shown = PAGE, lastVisit = 0, saved = {};
+
+  function store(get, key, val) {
+    try { return get ? localStorage.getItem(key) : localStorage.setItem(key, val); } catch (e) { return null; }
+  }
+  try { saved = JSON.parse(store(true, "dcw-saved") || "{}"); } catch (e) { saved = {}; }
+  lastVisit = parseInt(store(true, "dcw-last") || "0", 10) || 0;
+
+  function when(s) { return Date.parse(s.published || s.added) || 0; }
+  function cls(tag) { return tag ? tag.replace(" ", "-") : "OTHER"; }
+  function ago(ms) {
+    var m = Math.round((Date.now() - ms) / 60000);
+    if (m < 1) return "just now";
+    if (m < 60) return m + " min ago";
+    var h = Math.round(m / 60);
+    if (h < 24) return h + " h ago";
+    var d = Math.round(h / 24);
+    return d + " d ago";
+  }
+  function dayLabel(ms) {
+    var d = new Date(ms), t = new Date();
+    var a = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var b = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+    var diff = Math.round((b - a) / 86400000);
+    if (diff === 0) return "Today";
+    if (diff === 1) return "Yesterday";
+    return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === t.getFullYear() ? undefined : "numeric" });
+  }
+  function el(tag, cn, text) {
+    var e = document.createElement(tag);
+    if (cn) e.className = cn;
+    if (text) e.textContent = text;
+    return e;
+  }
+  function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
+
+  function filtered() {
+    var q = document.getElementById("q").value.trim().toLowerCase();
+    var src = document.getElementById("src").value;
+    var days = parseInt(document.getElementById("age").value, 10);
+    var cutoff = days ? Date.now() - days * 86400000 : 0;
+    return stories.filter(function (s) {
+      if (active === "RELEVANT" && !s.tag) return false;
+      if (active === "SAVED" && !saved[s.id]) return false;
+      if (["SPECIAL", "COLLECT", "YOUR TITLE", "EVENT"].indexOf(active) > -1 && s.tag !== active) return false;
+      if (src && s.source !== src) return false;
+      if (cutoff && when(s) < cutoff) return false;
+      if (q && (s.title + " " + s.summary + " " + s.source).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+  }
+
+  function render() {
+    var list = document.getElementById("list");
+    list.textContent = "";
+    var rows = filtered();
+    if (!rows.length) {
+      list.appendChild(el("div", "empty", stories.length ? "Nothing matches those filters." : "No stories yet. Run the workflow once and refresh."));
+      return;
+    }
+    var lastDay = "";
+    rows.slice(0, shown).forEach(function (s) {
+      var ms = when(s), day = dayLabel(ms);
+      if (day !== lastDay) { list.appendChild(el("h2", "", day)); lastDay = day; }
+      var card = el("article", "story " + cls(s.tag));
+      var meta = el("div", "meta");
+      if (Date.parse(s.added) > lastVisit && lastVisit) meta.appendChild(el("span", "new"));
+      meta.appendChild(el("span", "badge " + cls(s.tag), s.tag || "OTHER"));
+      meta.appendChild(el("span", "", s.source));
+      meta.appendChild(el("span", "", ago(ms)));
+      card.appendChild(meta);
+      var a = el("a", "t", s.title || "(untitled)");
+      a.href = safeUrl(s.link); a.target = "_blank"; a.rel = "noopener noreferrer";
+      card.appendChild(a);
+      if (s.summary) card.appendChild(el("div", "sum", s.summary));
+      var star = el("button", "star", saved[s.id] ? "★" : "☆");
+      star.setAttribute("aria-label", "Save story");
+      star.setAttribute("aria-pressed", saved[s.id] ? "true" : "false");
+      star.onclick = function () {
+        if (saved[s.id]) delete saved[s.id]; else saved[s.id] = 1;
+        store(false, "dcw-saved", JSON.stringify(saved));
+        render();
+      };
+      card.appendChild(star);
+      list.appendChild(card);
+    });
+    if (rows.length > shown) {
+      var more = el("div", "more");
+      var btn = el("button", "", "Show more (" + (rows.length - shown) + " left)");
+      btn.onclick = function () { shown += PAGE; render(); };
+      more.appendChild(btn);
+      list.appendChild(more);
+    }
+  }
+
+  function buildChips() {
+    var box = document.getElementById("chips");
+    TAGS.forEach(function (t) {
+      var b = el("button", "chip", t.label);
+      b.setAttribute("aria-pressed", t.key === active ? "true" : "false");
+      b.onclick = function () {
+        active = t.key; shown = PAGE;
+        Array.prototype.forEach.call(box.children, function (c) { c.setAttribute("aria-pressed", "false"); });
+        b.setAttribute("aria-pressed", "true");
+        render();
+      };
+      box.appendChild(b);
+    });
+  }
+
+  function init(data) {
+    stories = data.sort(function (a, b) { return when(b) - when(a); });
+    var srcs = {};
+    stories.forEach(function (s) { srcs[s.source] = 1; });
+    var sel = document.getElementById("src");
+    Object.keys(srcs).sort().forEach(function (n) {
+      var o = el("option", "", n); o.value = n; sel.appendChild(o);
+    });
+    var newest = stories.length ? Math.max.apply(null, stories.map(function (s) { return Date.parse(s.added) || 0; })) : 0;
+    var rel = stories.filter(function (s) { return s.tag; }).length;
+    document.getElementById("sub").textContent =
+      stories.length + " stories saved, " + rel + " relevant" + (newest ? ", last check " + ago(newest) : "");
+    buildChips(); render();
+    ["q", "src", "age"].forEach(function (id) {
+      document.getElementById(id).addEventListener("input", function () { shown = PAGE; render(); });
+    });
+    window.addEventListener("pagehide", function () { store(false, "dcw-last", String(Date.now())); });
+  }
+
+  fetch("stories.json?" + Date.now())
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(init)
+    .catch(function () {
+      document.getElementById("sub").textContent = "Couldn’t load stories.json. Has the workflow run yet?";
+    });
+})();
+</script>
+</body>
+</html>
