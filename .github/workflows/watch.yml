@@ -2,38 +2,74 @@ name: Comic watcher
 
 on:
   schedule:
-    - cron: "*/15 * * * *"   # every 15 minutes (GitHub may delay it a little)
-  workflow_dispatch:          # lets you press "Run workflow" to test it
+    - cron: "5 * * * *"        # every hour (GitHub may delay it a little)
+  workflow_dispatch:            # lets you press "Run workflow"
     inputs:
       test:
-        description: "Send me the latest news now (to check it works)"
+        description: "Send me the latest news now (to check phone alerts work)"
+        type: boolean
+        default: false
+      backfill:
+        description: "Download up to a year of history first (run once; re-run if it says it ran out of time)"
         type: boolean
         default: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: comic-watcher
+  cancel-in-progress: false     # never run two at once
+
 jobs:
   watch:
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install feedparser
-      - name: News feeds
+
+      - name: Get the saved stories from the website branch
+        run: |
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch gh-pages "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
+            rm -rf site/.git
+          else
+            mkdir -p site
+          fi
+
+      - name: Collect news and send phone alerts
         run: python watcher.py
         env:
+          DATA_DIR: site/data
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TEST_MODE: ${{ github.event.inputs.test == 'true' && '1' || '0' }}
+          BACKFILL: ${{ github.event.inputs.backfill == 'true' && '1' || '0' }}
+          BACKFILL_MINUTES: "120"
+
       - name: Forbidden Planet listings
         run: python shop_watcher.py
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-      - name: Save what we've already seen
+
+      - name: Remember Forbidden Planet listings
         run: |
           git config user.name "comic-watcher"
           git config user.email "bot@users.noreply.github.com"
-          git add seen.json seen_shop.json docs/stories.json
-          git diff --cached --quiet || (git commit -m "update seen" && git push)
+          git add seen_shop.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "update shop seen" && git push)
+
+      - name: Publish the website
+        run: |
+          cp web/index.html web/tagger.js site/
+          touch site/.nojekyll
+          cd site
+          git init -q -b gh-pages
+          git config user.name "comic-watcher"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Update site"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
