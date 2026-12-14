@@ -6,104 +6,163 @@
 <title>Fiction Verse</title>
 <style>
   :root {
-    --bg: #f4f5f8; --card: #ffffff; --text: #181a22; --muted: #666b7a; --line: #e1e4ec; --accent: #1f5fff;
+    --bg: #f2f4f9; --card: #ffffff; --text: #151a2c; --muted: #667089; --line: #e2e6ef;
+    --accent: #6a4ff0; --accent2: #b44fd6; --soft: #f0edff; --shadow: 0 2px 10px rgba(20,26,50,.06);
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0d1017; --card: #161b26; --text: #e8eaf1; --muted: #98a0b3; --line: #262d3d; --accent: #5c8dff; }
+    :root { --bg: #0e111a; --card: #181d2b; --text: #eef0f7; --muted: #9aa3ba; --line: #2a3145;
+            --accent: #9d8bff; --accent2: #d68bf0; --soft: #262245; --shadow: 0 2px 10px rgba(0,0,0,.3); }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text);
-         font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .wrap { max-width: 900px; margin: 0 auto; padding: 0 16px; }
-  header { background: var(--bg); border-bottom: 1px solid var(--line); padding: 14px 0 12px; }
-  h1 { margin: 0; font-size: 22px; letter-spacing: .3px; }
-  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
-  .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
-  input[type=search], input[type=date], select {
-    font: inherit; padding: 8px 10px; border-radius: 8px; color: var(--text);
-    border: 1px solid var(--line); background: var(--card); min-width: 0; }
-  input[type=search] { flex: 1 1 220px; }
-  details.filters { margin-top: 10px; }
-  details.filters > summary { cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 600; padding: 4px 0; }
-  .group { margin-top: 12px; }
-  .group h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
-              display: flex; gap: 10px; align-items: center; }
-  .group h3 input { font: inherit; font-size: 13px; text-transform: none; letter-spacing: 0; padding: 3px 8px;
-              border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--text); width: 150px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 13.5px;
-          padding: 4px 11px; border-radius: 999px; cursor: pointer; }
-  .chip small { color: var(--muted); margin-left: 4px; font-size: 11.5px; }
-  .chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .chip[aria-pressed=true] small { color: #dfe8ff; }
-  .linkbtn { background: none; border: 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
-  .active { margin-top: 10px; font-size: 13px; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  #status { font-size: 13px; color: var(--muted); padding: 8px 0 0; }
-  main { padding-bottom: 60px; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 22px 0 8px; }
-  .story { position: relative; background: var(--card); border: 1px solid var(--line); border-left: 5px solid #868e96;
-           border-radius: 10px; padding: 11px 44px 11px 14px; margin-bottom: 8px; }
-  .story a.t { color: var(--text); font-weight: 600; text-decoration: none; }
-  .story a.t:hover { text-decoration: underline; }
-  .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-bottom: 3px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
-  .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
-  .tag { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted);
-         background: none; font-family: inherit; cursor: pointer; }
-  .tag.k { border-style: dashed; }
-  .sum { color: var(--muted); font-size: 14px; margin-top: 4px; }
-  .star { position: absolute; right: 8px; top: 8px; border: 0; background: none; font-size: 22px; cursor: pointer;
-          color: var(--muted); line-height: 1; padding: 4px; }
-  .star[aria-pressed=true] { color: #f2b01e; }
-  .empty, .more { text-align: center; color: var(--muted); padding: 30px 10px; }
-  .more button { font: inherit; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--line);
-                 background: var(--card); color: var(--text); cursor: pointer; }
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pad { padding-left: clamp(12px, 2.2vw, 40px); padding-right: clamp(12px, 2.2vw, 40px); }
 
-  :root { --bg:#f3f5fa;--card:#fff;--text:#151d31;--muted:#647087;--line:#e1e6f0;--accent:#6554e8; }
-  body { background:var(--bg); }
-  .wrap { max-width:none; width:100%; padding-left:clamp(16px,2.5vw,52px);padding-right:clamp(16px,2.5vw,52px); }
-  header { position:sticky;top:0;z-index:20;background:var(--card);box-shadow:0 3px 22px #10172a10;padding:12px 0; }
-  header .wrap { display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap; }
-  h1 { font-size:clamp(21px,2vw,30px);white-space:nowrap;color:var(--accent);letter-spacing:-.8px; }
-  .sub { font-size:12px; } #sub { display:none; }
-  .row { flex:1;display:flex;align-items:center;gap:9px;margin:0;min-width:280px; }
-  .row input[type=search] { flex:1 1 260px;min-width:140px; }
-  .row select,.row input,.navmenu>summary { min-height:42px;border-radius:11px; }
-  .navmenu { position:relative; }
-  .navmenu>summary { list-style:none;cursor:pointer;white-space:nowrap;display:flex;align-items:center;padding:9px 12px;background:var(--bg);border:1px solid var(--line);font-size:13px;font-weight:650; }
-  .navmenu>summary::-webkit-details-marker {display:none}
-  .menucontent { position:absolute;right:0;top:calc(100% + 8px);width:min(320px,85vw);max-height:360px;overflow:auto;background:var(--card);padding:12px;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 45px #0a15332b; }
-  .menucontent button { cursor:pointer;border:1px solid var(--line);border-radius:9px;padding:9px;background:var(--bg);color:var(--text);font:inherit; }
-  .presetrow {display:flex;gap:6px;margin-bottom:6px}.presetrow button:first-child{flex:1;text-align:left}.presetrow .remove{color:#dc4565}
-  .savedlink {display:block;color:var(--text);padding:9px 2px;border-bottom:1px solid var(--line);font-size:13px;text-decoration:none}
-  details.filters {width:100%;margin:0;}details.filters>summary{width:max-content;max-width:100%;padding:7px 12px;border-radius:9px;background:var(--bg);}
-  details.filters[open] {padding:12px 0;} .group {margin-top:12px}
-  .active {width:100%;margin:0}.active:empty{display:none}#status{width:100%;padding:0}
-  main.wrap {padding-top:24px;padding-bottom:70px;}
-  .grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:clamp(12px,1.3vw,24px);align-items:stretch;}
-  .story {overflow:hidden;position:relative;border:1px solid var(--line);border-radius:17px;padding:0;margin:0;box-shadow:0 3px 15px #10172a0b;transition:transform .15s,box-shadow .15s;}
-  .story:hover {transform:translateY(-3px);box-shadow:0 12px 28px #10172a1d;}
-  .cardlink {display:block;text-decoration:none;color:var(--text);height:100%;}
-  .visual {height:auto;aspect-ratio:16/10;background:#242d4d;overflow:hidden;display:grid;place-items:center;}
-  .visual img {display:block;width:100%;height:100%;object-fit:cover;}
-  .visual.fallback {background:linear-gradient(135deg,#322b67,#6853c4 55%,#ae72c2);color:#ffffff80;font-size:75px;}
-  .cardbody {padding:13px 15px 18px;}.meta {padding-right:22px;margin-bottom:9px;font-size:12px;}
-  .story h3.t {font-size:15px;line-height:1.38;font-weight:700;margin:0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;}
-  .star {right:9px;top:9px;border-radius:50%;background:#fff;color:#2b3050;width:36px;height:36px;box-shadow:0 2px 10px #0003;z-index:1;}
-  .star[aria-pressed=true] {color:#d18b00;}
-  @media(max-width:900px){header{position:relative}.row{flex-wrap:wrap}.row input[type=search]{flex-basis:100%}.navmenu{flex:1}.navmenu>summary{justify-content:center}}
-  @media(max-width:560px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cardbody{padding:10px}.story h3.t{font-size:13px}.visual{aspect-ratio:4/3}.meta{font-size:10px;gap:4px}.row select{flex:1}.row{min-width:0}.navmenu>summary{font-size:12px}}
-  @media(max-width:370px){.grid{grid-template-columns:1fr}}
-  @media(prefers-color-scheme:dark){:root{--bg:#111522;--card:#1c2232;--text:#f1f3fa;--muted:#a8b1c5;--line:#343d53;--accent:#aa9bff}.star{background:#272d3e;color:#fff}}
+  /* ---------- top nav ---------- */
+  header.top { position: sticky; top: 0; z-index: 50; background: var(--card);
+               border-bottom: 1px solid var(--line); box-shadow: 0 4px 20px rgba(20,26,50,.06); }
+  .bar { display: flex; align-items: center; gap: 10px; padding-top: 10px; padding-bottom: 10px; position: relative; }
+  .brand { display: flex; align-items: center; gap: 7px; text-decoration: none; white-space: nowrap;
+           font-weight: 800; font-size: 22px; letter-spacing: -.5px; margin-right: 6px;
+           background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text;
+           background-clip: text; color: transparent; }
+  .search { flex: 1 1 auto; min-width: 0; position: relative; }
+  .search input { width: 100%; height: 40px; padding: 0 14px 0 36px; border-radius: 999px;
+                  border: 1px solid var(--line); background: var(--bg); }
+  .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--muted); }
+  .controls { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .controls select, .navbtn { height: 40px; border-radius: 10px; border: 1px solid var(--line);
+                              background: var(--card); padding: 0 12px; cursor: pointer; white-space: nowrap; }
+  .navbtn { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
+  .navbtn:hover, .controls select:hover { border-color: var(--accent); }
+  .navbtn[aria-expanded=true] { background: var(--soft); border-color: var(--accent); color: var(--accent); }
+  .badge { background: var(--accent); color: #fff; border-radius: 999px; font-size: 11px; padding: 1px 7px; }
+  .caret { font-size: 10px; opacity: .7; }
+  .menu { position: relative; }
+  .pop { position: absolute; right: 0; top: calc(100% + 8px); width: 340px; max-height: 70vh; overflow: auto;
+         background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px;
+         box-shadow: 0 16px 40px rgba(10,15,40,.2); }
+  .pop h4 { margin: 4px 4px 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  .pop .empty-note { color: var(--muted); font-size: 13px; padding: 6px 4px 10px; }
+  .pop .primary { width: 100%; height: 38px; border: 0; border-radius: 10px; cursor: pointer;
+                  background: var(--accent); color: #fff; font-weight: 600; margin-bottom: 8px; }
+  .pop .secondary { width: 100%; height: 36px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer;
+                    background: var(--bg); font-weight: 600; margin-bottom: 8px; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 10px; }
+  .item:hover { background: var(--bg); }
+  .item .go { flex: 1; min-width: 0; text-align: left; border: 0; background: none; cursor: pointer; padding: 2px;
+              color: var(--text); text-decoration: none; font-size: 13.5px; font-weight: 600; }
+  .item .go small { display: block; color: var(--muted); font-weight: 400; font-size: 12px;
+                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .go span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .item img, .item .ph { width: 54px; height: 40px; border-radius: 7px; object-fit: cover; flex: 0 0 auto; background: var(--soft); }
+  .x { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 18px; line-height: 1;
+       width: 28px; height: 28px; border-radius: 8px; flex: 0 0 auto; }
+  .x:hover { background: var(--line); color: #e03151; }
+
+  .custom { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-bottom: 10px; font-size: 14px; color: var(--muted); }
+  .custom input { height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); padding: 0 8px; }
+
+  /* ---------- filter panel (drops down from the nav) ---------- */
+  .panel { border-top: 1px solid var(--line); background: var(--card); max-height: min(62vh, 560px); overflow: auto;
+           padding-top: 6px; padding-bottom: 14px; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 6px 28px; }
+  .group h3 { margin: 10px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted);
+              display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+  .group h3 input { font-size: 13px; text-transform: none; letter-spacing: 0; height: 30px; padding: 0 10px;
+                    border-radius: 8px; border: 1px solid var(--line); background: var(--bg); width: 170px; max-width: 55%; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 190px; overflow: auto; }
+  .chip { border: 1px solid var(--line); background: var(--bg); font-size: 13px; padding: 4px 11px;
+          border-radius: 999px; cursor: pointer; }
+  .chip small { color: var(--muted); margin-left: 5px; font-size: 11px; }
+  .chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip[aria-pressed=true] small { color: #e6e0ff; }
+  .panelfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .panelfoot button { height: 36px; padding: 0 16px; border-radius: 10px; cursor: pointer; font-weight: 600;
+                      border: 1px solid var(--line); background: var(--bg); }
+  .panelfoot .done { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ---------- results bar ---------- */
+  .info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 14px; padding-bottom: 4px;
+          font-size: 13px; color: var(--muted); }
+  .info .count { font-weight: 700; color: var(--text); }
+  .pill { display: inline-flex; align-items: center; gap: 4px; background: var(--soft); color: var(--accent);
+          border: 0; border-radius: 999px; padding: 3px 6px 3px 11px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .pill b { font-size: 15px; line-height: 1; padding: 0 3px; }
+  .linkbtn { background: none; border: 0; color: var(--accent); font-size: 13px; cursor: pointer; padding: 3px 4px; font-weight: 600; }
+  .info .updated { margin-left: auto; }
+
+  /* ---------- cards ---------- */
+  main { padding-top: 10px; padding-bottom: 60px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: clamp(12px, 1.2vw, 22px); }
+  .card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+          overflow: hidden; box-shadow: var(--shadow); transition: transform .15s ease, box-shadow .15s ease;
+          display: flex; flex-direction: column; }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(20,26,50,.16); }
+  .card > a { display: flex; flex-direction: column; height: 100%; color: inherit; text-decoration: none; }
+  .pic { aspect-ratio: 16 / 10; background: var(--soft); overflow: hidden; position: relative; }
+  .pic img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s ease; }
+  .card:hover .pic img { transform: scale(1.04); }
+  .ph { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
+        padding: 12px; color: rgba(255,255,255,.92); font-weight: 800; font-size: 17px; letter-spacing: .3px; }
+  .body { padding: 12px 14px 15px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+  .meta { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); min-width: 0; }
+  .meta .src { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .when { white-space: nowrap; }
+  .meta .when::before { content: "·"; margin-right: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
+  .title { margin: 0; font-size: 15px; line-height: 1.35; font-weight: 700;
+           display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .pubbar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; }
+  .star { position: absolute; right: 8px; top: 8px; z-index: 2; width: 34px; height: 34px; border-radius: 50%;
+          border: 0; cursor: pointer; font-size: 18px; line-height: 1; background: rgba(255,255,255,.92); color: #333a55;
+          box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .star[aria-pressed=true] { color: #f2a900; }
+  .empty, .more { text-align: center; color: var(--muted); padding: 40px 10px; }
+  .more button { padding: 11px 22px; border-radius: 999px; border: 1px solid var(--line);
+                 background: var(--card); cursor: pointer; font-weight: 600; }
+  .more button:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ---------- smaller screens ---------- */
+  @media (max-width: 1100px) {
+    .bar { flex-wrap: wrap; }
+    .search { order: 3; flex-basis: 100%; }
+    .controls { margin-left: auto; }
+  }
+  @media (max-width: 720px) {
+    .brand { font-size: 20px; }
+    header.top { position: relative; }
+    .controls { flex-basis: 100%; order: 4; margin-left: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .controls select { grid-column: span 3; }
+    #filtersBtn, .menu { grid-column: span 2; }
+    .controls select, .navbtn { width: 100%; justify-content: center; padding: 0 6px; font-size: 13px; gap: 4px; }
+    .menu { position: static; }
+    .pop { left: 0; right: 0; width: auto; top: calc(100% + 4px); }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .body { padding: 9px 10px 12px; gap: 5px; }
+    .title { font-size: 13.5px; -webkit-line-clamp: 4; }
+    .meta { font-size: 11px; }
+    .meta .when::before { display: none; }
+    .meta { flex-wrap: wrap; row-gap: 0; }
+    .star { width: 30px; height: 30px; font-size: 16px; right: 6px; top: 6px; }
+    .info .updated { margin-left: 0; flex-basis: 100%; }
+    .panel { max-height: 70vh; }
+  }
+  @media (max-width: 360px) { .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
-<header>
-  <div class="wrap">
-    <h1>✦ Fiction Verse</h1>
-    <div class="sub" id="sub">Loading…</div>
-    <nav class="row" aria-label="Browse news">
+<header class="top" id="top">
+  <div class="bar pad">
+    <a class="brand" href="./" aria-label="Fiction Verse home">✦ Fiction Verse</a>
+    <label class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input type="search" id="q" placeholder="Search, e.g. signed, Absolute Flash, Zod…" aria-label="Search">
+    </label>
+    <div class="controls">
       <select id="range" aria-label="Time range">
         <option value="1">Last 24 hours</option>
         <option value="7">Last 7 days</option>
@@ -112,37 +171,57 @@
         <option value="365">Last year</option>
         <option value="custom">Custom dates…</option>
       </select>
-      <span id="custom" hidden>
-        <input type="date" id="from" aria-label="From date"> to <input type="date" id="to" aria-label="To date">
-      </span>
       <select id="sort" aria-label="Sort order">
         <option value="new">Newest first</option>
         <option value="old">Oldest first</option>
       </select>
+      <button type="button" class="navbtn" id="filtersBtn" aria-expanded="false" aria-controls="filters">
+        Filters <span class="badge" id="fcount" hidden></span> <span class="caret">▼</span>
+      </button>
+      <div class="menu">
+        <button type="button" class="navbtn" id="presetsBtn" aria-expanded="false" aria-controls="presetsPop">
+          Saved filters <span class="caret">▼</span>
+        </button>
+        <div class="pop" id="presetsPop" hidden></div>
+      </div>
+      <div class="menu">
+        <button type="button" class="navbtn" id="newsBtn" aria-expanded="false" aria-controls="newsPop">
+          Saved news <span class="badge" id="scount" hidden></span> <span class="caret">▼</span>
+        </button>
+        <div class="pop" id="newsPop" hidden></div>
+      </div>
     </div>
-    <details class="filters" id="filters">
-      <summary>☷ Filters: publisher, character, type, source</summary>
+  </div>
+  <div class="custom pad" id="custom" hidden>
+    From <input type="date" id="from" aria-label="From date"> to <input type="date" id="to" aria-label="To date">
+  </div>
+  <div class="panel pad" id="filters" hidden>
+    <div class="groups">
       <div class="group"><h3>Publisher</h3><div class="chips" id="pubs"></div></div>
       <div class="group"><h3>Story type</h3><div class="chips" id="kinds"></div></div>
       <div class="group"><h3>Characters <input type="search" id="charq" placeholder="Find a character…" aria-label="Find a character"></h3>
         <div class="chips" id="chars"></div></div>
       <div class="group"><h3>Sources</h3><div class="chips" id="srcs"></div></div>
-    </details>
-    <div class="active" id="active"></div>
-    <div id="status"></div>
+    </div>
+    <div class="panelfoot">
+      <button type="button" id="clearAll">Clear filters</button>
+      <button type="button" class="done" id="doneBtn">Done</button>
+    </div>
   </div>
 </header>
-<main class="wrap" id="list"></main>
+<div class="info pad" id="info" aria-live="polite"></div>
+<main class="pad" id="list"></main>
 
 <script src="tagger.js"></script>
 <script>
 (function () {
-  var T = window.Tagger, PAGE = 50, DAY = 86400000;
+  var T = window.Tagger, PAGE = 60, DAY = 86400000;
   var PUB = {}, KIND = {};
   T.PUBLISHERS.forEach(function (p) { PUB[p.id] = p; });
   T.KINDS.forEach(function (k) { KIND[k.id] = k; });
   var DEFAULTS = { q: "", range: "30", from: "", to: "", sort: "new", pubs: [], kinds: [], chars: [], srcs: [], saved: false };
-  var F = {}, index = null, loaded = {}, all = [], shown = PAGE, saved = {}, presets = {}, lastVisit = 0, loading = 0;
+  var FILTER_KEYS = ["q", "range", "from", "to", "sort", "pubs", "kinds", "chars", "srcs"];
+  var F = {}, index = null, loaded = {}, all = [], shown = PAGE, saved = {}, presets = [], lastVisit = 0, loading = 0, status = "";
 
   // ---- tiny helpers -------------------------------------------------------
   function store(get, key, val) {
@@ -156,6 +235,7 @@
     return e;
   }
   function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
+  function safeImg(u) { return /^https:\/\//i.test(u || "") ? u : ""; }
   function ago(sec) {
     var m = Math.round((Date.now() / 1000 - sec) / 60);
     if (m < 1) return "just now";
@@ -164,39 +244,34 @@
     var d = Math.round(h / 24); if (d < 60) return d + " d ago";
     return Math.round(d / 30) + " mo ago";
   }
-  function dayLabel(ms) {
-    var d = new Date(ms), t = new Date();
-    var a = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    var b = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
-    var diff = Math.round((b - a) / DAY);
-    if (diff === 0) return "Today";
-    if (diff === 1) return "Yesterday";
-    return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long",
-      year: d.getFullYear() === t.getFullYear() ? undefined : "numeric" });
-  }
   function toggle(arr, v) { var i = arr.indexOf(v); if (i < 0) arr.push(v); else arr.splice(i, 1); }
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  function pubColor(s) { var p = PUB[(s.p || [])[0]]; return p ? p.color : "#6a4ff0"; }
 
-  // ---- filter state -------------------------------------------------------
+  // ---- state --------------------------------------------------------------
   function loadState() {
     try { F = JSON.parse(store(true, "cw-filters") || "{}"); } catch (e) { F = {}; }
-    Object.keys(DEFAULTS).forEach(function (k) { if (F[k] === undefined) F[k] = DEFAULTS[k]; });
+    Object.keys(DEFAULTS).forEach(function (k) { if (F[k] === undefined) F[k] = copy(DEFAULTS[k]); });
     try { saved = JSON.parse(store(true, "cw-saved") || "{}"); } catch (e) { saved = {}; }
-    try { presets = JSON.parse(store(true, "fv-presets") || "{}"); } catch (e) { presets = {}; }
+    try { presets = JSON.parse(store(true, "fv-presets") || "[]"); } catch (e) { presets = []; }
+    if (!Array.isArray(presets)) presets = [];
     lastVisit = parseInt(store(true, "cw-last") || "0", 10) || 0;
   }
   function saveState() { store(false, "cw-filters", JSON.stringify(F)); }
+  function saveSaved() { store(false, "cw-saved", JSON.stringify(saved)); }
+  function savePresets() { store(false, "fv-presets", JSON.stringify(presets)); }
 
-  function window_() {  // [startMs, endMs] for the chosen time range
+  function window_() {
     var now = Date.now();
     if (F.range === "custom") {
       var a = F.from ? Date.parse(F.from + "T00:00:00") : 0;
       var b = F.to ? Date.parse(F.to + "T23:59:59") : now;
-      return [a, b];
+      return [a || 0, b || now];
     }
     return [now - parseInt(F.range, 10) * DAY, now];
   }
 
-  // ---- loading data (one file per month, fetched only when needed) --------
+  // ---- loading data (one file per month) ----------------------------------
   function monthsNeeded() {
     var w = window_(), start = w[0], end = w[1];
     return index.months.map(function (m) { return m.m; }).filter(function (m) {
@@ -208,7 +283,8 @@
     var need = monthsNeeded().filter(function (m) { return !loaded[m]; });
     if (!need.length) return done();
     var finished = 0, thisLoad = ++loading;
-    $("status").textContent = "Loading " + need.length + " month" + (need.length > 1 ? "s" : "") + " of stories…";
+    status = "Loading " + need.length + " month" + (need.length > 1 ? "s" : "") + " of stories…";
+    if (index) drawInfo(null);
     need.forEach(function (m) {
       fetch("data/" + m + ".json?v=" + encodeURIComponent(index.updated))
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -219,7 +295,7 @@
           if (finished === need.length && thisLoad === loading) {
             all = [].concat.apply([], Object.keys(loaded).map(function (k) { return loaded[k]; }));
             all.sort(function (a, b) { return b.d - a.d; });
-            $("status").textContent = "";
+            status = "";
             done();
           }
         });
@@ -245,13 +321,15 @@
     }
     return true;
   }
+  function activeCount() { return F.pubs.length + F.kinds.length + F.chars.length + F.srcs.length; }
 
-  // ---- drawing ------------------------------------------------------------
+  // ---- drawing: filter chips ----------------------------------------------
   function chip(label, count, on, fn) {
     var b = el("button", "chip", label);
+    b.type = "button";
     if (count !== null) b.appendChild(el("small", "", String(count)));
     b.setAttribute("aria-pressed", on ? "true" : "false");
-    b.onclick = fn;
+    b.addEventListener("click", fn);
     return b;
   }
   function facet(boxId, items, selected, counts, onToggle, opts) {
@@ -260,45 +338,26 @@
     rows = rows.filter(function (r) { return r.n > 0 || selected.indexOf(r.key) > -1; });
     rows.sort(function (a, b) { return b.n - a.n || String(a.label).localeCompare(b.label); });
     if (opts && opts.q) { var q = opts.q.toLowerCase(); rows = rows.filter(function (r) { return r.label.toLowerCase().indexOf(q) > -1; }); }
-    if (!rows.length) box.appendChild(el("span", "sub", "Nothing here for the current filters."));
+    if (!rows.length) box.appendChild(el("span", "empty-note", "Nothing here for the current filters."));
     rows.forEach(function (r) {
       box.appendChild(chip(r.label, r.n, selected.indexOf(r.key) > -1, function () { onToggle(r.key); }));
     });
-  }
-  function menus() {
-    var box = $("presets"); box.textContent = "";
-    Object.keys(presets).sort().forEach(function(name) {
-      var row = el("div", "presetrow"); var load = el("button", "", name);
-      load.onclick = function() { F = JSON.parse(JSON.stringify(presets[name])); F.saved = false; syncControls(); changed(true); $("savedFilters").open = false; };
-      var del = el("button", "remove", "×"); del.setAttribute("aria-label", "Delete " + name);
-      del.onclick = function() { delete presets[name]; store(false,"fv-presets",JSON.stringify(presets)); menus(); };
-      row.appendChild(load); row.appendChild(del); box.appendChild(row);
-    });
-    if (!box.children.length) box.appendChild(el("p","sub","No saved filters yet."));
-    var links = $("savedLinks"); links.textContent = "";
-    Object.keys(saved).sort(function(a,b){return saved[b].d-saved[a].d;}).slice(0,30).forEach(function(key) {
-      var a=el("a","savedlink",saved[key].t || "Untitled"); a.href=safeUrl(key); a.target="_blank"; a.rel="noopener noreferrer"; links.appendChild(a);
-    });
-    if (!links.children.length) links.appendChild(el("p","sub","No saved news yet. Use the star on a card."));
-    $("savedToggle").textContent = F.saved ? "Show all news" : "Show saved news ("+Object.keys(saved).length+")";
-  }
-  function syncControls() {
-    ["q","range","sort","from","to"].forEach(function(k){ $(k).value=F[k] || ""; });
-    $("custom").hidden=F.range!=="custom";
   }
   function changed(reload) {
     shown = PAGE; saveState();
     if (reload) ensureData(render); else render();
   }
+  function syncControls() {
+    $("q").value = F.q; $("range").value = F.range; $("sort").value = F.sort;
+    $("from").value = F.from; $("to").value = F.to;
+    $("custom").hidden = F.range !== "custom";
+  }
 
   function render() {
     var ctx = { w: window_(), words: F.q.toLowerCase().split(/\s+/).filter(Boolean) };
-    var pool = F.saved
-      ? Object.keys(saved).map(function (k) { return T.tag(saved[k]); })
-      : all;
+    var pool = F.saved ? Object.keys(saved).map(function (k) { return T.tag(copy(saved[k])); }) : all;
     if (F.saved) ctx.w = [0, Date.now() + DAY];
 
-    // counts for each facet ignore that facet's own selection, so you can pick several
     var cnt = { pubs: {}, kinds: {}, chars: {}, srcs: {} }, rows = [];
     pool.forEach(function (s) {
       if (pass(s, "pubs", ctx)) s.p.forEach(function (i) { cnt.pubs[i] = (cnt.pubs[i] || 0) + 1; });
@@ -318,76 +377,209 @@
     facet("srcs", Object.keys(index.sources).map(function (n) { return { key: n, label: n }; }), F.srcs, cnt.srcs,
       function (k) { toggle(F.srcs, k); changed(false); });
 
-    drawActive(rows.length);
+    var n = activeCount();
+    $("fcount").hidden = !n; $("fcount").textContent = String(n);
+    var sc = Object.keys(saved).length;
+    $("scount").hidden = !sc; $("scount").textContent = String(sc);
+
+    drawInfo(rows.length);
     drawList(rows);
+    if (!$("presetsPop").hidden) drawPresets();
+    if (!$("newsPop").hidden) drawSavedNews();
   }
 
-  function drawActive(n) {
-    var box = $("active"); box.textContent = "";
-    var parts = [];
-    F.pubs.forEach(function (i) { parts.push(PUB[i] ? PUB[i].label : i); });
-    F.chars.forEach(function (n) { parts.push(n); });
-    F.kinds.forEach(function (i) { parts.push(KIND[i] ? KIND[i].label : i); });
-    F.srcs.forEach(function (s) { parts.push(s); });
-    if (F.saved) parts.push("Saved only");
-    box.appendChild(el("span", "", n + " stor" + (n === 1 ? "y" : "ies") + (parts.length ? " · " + parts.join(" · ") : "")));
-    var sv = el("button", "linkbtn", F.saved ? "Show all stories" : "Show saved (" + Object.keys(saved).length + ")");
-    sv.onclick = function () { F.saved = !F.saved; changed(false); };
-    box.appendChild(sv);
-    if (parts.length || F.q) {
-      var clr = el("button", "linkbtn", "Clear filters");
-      clr.onclick = function () { F.pubs = []; F.kinds = []; F.chars = []; F.srcs = []; F.q = ""; F.saved = false; $("q").value = ""; changed(false); };
+  // ---- results bar: count + removable filter pills ------------------------
+  function drawInfo(n) {
+    var box = $("info"); box.textContent = "";
+    if (status) { box.appendChild(el("span", "", status)); return; }
+    if (n === null) return;
+    box.appendChild(el("span", "count", n.toLocaleString() + " stor" + (n === 1 ? "y" : "ies")));
+    function pill(label, remove) {
+      var b = el("button", "pill", label); b.type = "button";
+      b.setAttribute("aria-label", "Remove filter " + label);
+      b.appendChild(el("b", "", "×"));
+      b.addEventListener("click", function () { remove(); changed(false); });
+      box.appendChild(b);
+    }
+    if (F.saved) pill("Saved news only", function () { F.saved = false; });
+    if (F.q) pill("“" + F.q + "”", function () { F.q = ""; $("q").value = ""; });
+    F.pubs.slice().forEach(function (i) { pill(PUB[i] ? PUB[i].label : i, function () { toggle(F.pubs, i); }); });
+    F.chars.slice().forEach(function (c) { pill(c, function () { toggle(F.chars, c); }); });
+    F.kinds.slice().forEach(function (i) { pill(KIND[i] ? KIND[i].label : i, function () { toggle(F.kinds, i); }); });
+    F.srcs.slice().forEach(function (s) { pill(s, function () { toggle(F.srcs, s); }); });
+    if (activeCount() + (F.q ? 1 : 0) + (F.saved ? 1 : 0) > 1) {
+      var clr = el("button", "linkbtn", "Clear all"); clr.type = "button";
+      clr.addEventListener("click", clearFilters);
       box.appendChild(clr);
     }
+    box.appendChild(el("span", "updated", index.total.toLocaleString() + " stories saved · updated " +
+      ago(Date.parse(index.updated) / 1000)));
+  }
+  function clearFilters() {
+    F.pubs = []; F.kinds = []; F.chars = []; F.srcs = []; F.q = ""; F.saved = false;
+    $("q").value = ""; changed(false);
   }
 
+  // ---- cards --------------------------------------------------------------
+  function placeholder(s) {
+    var ph = el("div", "ph", s.s || "Fiction Verse");
+    var c = pubColor(s);
+    ph.style.background = "linear-gradient(135deg, " + c + ", #2b2350)";
+    return ph;
+  }
+  function picture(s, box) {
+    var src = safeImg(s.i);
+    if (!src) { box.appendChild(placeholder(s)); return; }
+    var img = el("img"); img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+    img.referrerPolicy = "no-referrer";
+    function fail() { if (img.parentNode) { img.remove(); box.insertBefore(placeholder(s), box.firstChild); } }
+    img.addEventListener("error", fail);
+    // tracking pixels / tiny icons count as "no picture"
+    img.addEventListener("load", function () { if (img.naturalWidth < 60) fail(); });
+    img.src = src;
+    box.appendChild(img);
+  }
+  function toggleSaved(s) {
+    if (saved[s.u]) delete saved[s.u];
+    else saved[s.u] = { t: s.t, u: s.u, s: s.s, d: s.d, x: s.x, i: s.i || "" };
+    saveSaved(); render();
+  }
   function drawList(rows) {
     var list = $("list"); list.textContent = "";
-    if (!rows.length) { list.appendChild(el("div", "empty", index.total ? "Nothing matches those filters." : "No stories yet. Run the workflow once and refresh.")); return; }
-    var grid = el("div", "grid"); list.appendChild(grid);
-    rows.slice(0, shown).forEach(function(s) {
-      var card = el("article", "story");
-      var link = el("a", "cardlink"); link.href = safeUrl(s.u); link.target="_blank"; link.rel="noopener noreferrer";
-      var image = el("div", "visual");
-      if (s.i && /^https:\/\//i.test(s.i)) {
-        var img = el("img"); img.src=s.i; img.alt=""; img.loading="lazy"; img.referrerPolicy="no-referrer";
-        img.onerror=function(){ img.remove(); image.classList.add("fallback"); image.textContent="✦"; };
-        image.appendChild(img);
-      } else { image.classList.add("fallback"); image.textContent="✦"; }
-      link.appendChild(image);
-      var content = el("div","cardbody");
-      var meta = el("div","meta");
-      if (lastVisit && s.d*1000>lastVisit) meta.appendChild(el("span","dot"));
-      meta.appendChild(el("span","",s.s)); meta.appendChild(el("span","",ago(s.d)));
-      content.appendChild(meta); content.appendChild(el("h3","t",s.t || "(untitled)"));
-      link.appendChild(content); card.appendChild(link);
-      var star=el("button","star",saved[s.u] ? "★" : "☆");
-      star.type="button"; star.setAttribute("aria-label",saved[s.u] ? "Remove saved story" : "Save story");
-      star.setAttribute("aria-pressed",saved[s.u] ? "true" : "false");
-      star.onclick=function(){
-        if(saved[s.u]) delete saved[s.u]; else saved[s.u]={t:s.t,u:s.u,s:s.s,d:s.d,x:s.x,i:s.i};
-        store(false,"cw-saved",JSON.stringify(saved)); render();
-      };
-      card.appendChild(star); grid.appendChild(card);
+    if (!rows.length) {
+      list.appendChild(el("div", "empty", F.saved ? "No saved news yet. Tap the ☆ on any story to save it."
+        : index.total ? "Nothing matches those filters." : "No stories yet. Run the workflow once and refresh."));
+      return;
+    }
+    var grid = el("div", "grid");
+    rows.slice(0, shown).forEach(function (s) {
+      var card = el("article", "card");
+      var a = el("a"); a.href = safeUrl(s.u); a.target = "_blank"; a.rel = "noopener noreferrer";
+      var pic = el("div", "pic"); picture(s, pic);
+      var bar = el("span", "pubbar"); bar.style.background = pubColor(s); pic.appendChild(bar);
+      a.appendChild(pic);
+      var body = el("div", "body");
+      var meta = el("div", "meta");
+      if (lastVisit && s.d * 1000 > lastVisit) { var d = el("span", "dot"); d.title = "New since your last visit"; meta.appendChild(d); }
+      meta.appendChild(el("span", "src", s.s));
+      meta.appendChild(el("span", "when", ago(s.d)));
+      body.appendChild(meta);
+      body.appendChild(el("h3", "title", s.t || "(untitled)"));
+      a.appendChild(body);
+      card.appendChild(a);
+      var star = el("button", "star", saved[s.u] ? "★" : "☆"); star.type = "button";
+      star.setAttribute("aria-label", saved[s.u] ? "Remove from saved news" : "Save this story");
+      star.setAttribute("aria-pressed", saved[s.u] ? "true" : "false");
+      star.addEventListener("click", function () { toggleSaved(s); });
+      card.appendChild(star);
+      grid.appendChild(card);
     });
-    if(rows.length>shown) {
-      var more=el("div","more"), btn=el("button","","Show more ("+(rows.length-shown)+" left)");
-      btn.onclick=function(){shown+=PAGE;render();}; more.appendChild(btn);list.appendChild(more);
+    list.appendChild(grid);
+    if (rows.length > shown) {
+      var more = el("div", "more"), btn = el("button", "", "Show more (" + (rows.length - shown) + " left)");
+      btn.type = "button";
+      btn.addEventListener("click", function () { shown += PAGE; render(); });
+      more.appendChild(btn); list.appendChild(more);
     }
   }
+
+  // ---- nav drop-downs -----------------------------------------------------
+  var MENUS = [["filtersBtn", "filters"], ["presetsBtn", "presetsPop"], ["newsBtn", "newsPop"]];
+  function setOpen(btnId, boxId, open) {
+    $(boxId).hidden = !open;
+    $(btnId).setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  function closeAll(except) {
+    MENUS.forEach(function (m) { if (m[1] !== except) setOpen(m[0], m[1], false); });
+  }
+  function openMenu(btnId, boxId, draw) {
+    var open = $(boxId).hidden;
+    closeAll(boxId);
+    setOpen(btnId, boxId, open);
+    if (open && draw) draw();
+  }
+
+  function describe(p) {
+    var parts = [];
+    p.pubs.forEach(function (i) { parts.push(PUB[i] ? PUB[i].label : i); });
+    parts = parts.concat(p.chars);
+    p.kinds.forEach(function (i) { parts.push(KIND[i] ? KIND[i].label : i); });
+    parts = parts.concat(p.srcs);
+    if (p.q) parts.push("“" + p.q + "”");
+    return parts.join(" · ") || "No filters";
+  }
+  function drawPresets() {
+    var pop = $("presetsPop"); pop.textContent = "";
+    var add = el("button", "primary", "+ Save current filters"); add.type = "button";
+    add.addEventListener("click", function () {
+      var name = (prompt("Name this filter set:", describe(F).slice(0, 40)) || "").trim();
+      if (!name) return;
+      var f = {}; FILTER_KEYS.forEach(function (k) { f[k] = copy(F[k]); });
+      presets = presets.filter(function (p) { return p.name !== name; });
+      presets.unshift({ name: name.slice(0, 60), f: f });
+      savePresets(); drawPresets();
+    });
+    pop.appendChild(add);
+    pop.appendChild(el("h4", "", "Your filter sets"));
+    if (!presets.length) pop.appendChild(el("div", "empty-note", "None yet. Pick some filters, then save them here."));
+    presets.forEach(function (p, idx) {
+      var row = el("div", "item");
+      var go = el("button", "go"); go.type = "button";
+      go.appendChild(el("span", "", p.name));
+      go.appendChild(el("small", "", describe(p.f)));
+      go.addEventListener("click", function () {
+        FILTER_KEYS.forEach(function (k) { F[k] = copy(p.f[k] !== undefined ? p.f[k] : DEFAULTS[k]); });
+        F.saved = false; syncControls(); closeAll(); changed(true);
+      });
+      var x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", "Delete " + p.name);
+      x.addEventListener("click", function () { presets.splice(idx, 1); savePresets(); drawPresets(); });
+      row.appendChild(go); row.appendChild(x); pop.appendChild(row);
+    });
+  }
+  function drawSavedNews() {
+    var pop = $("newsPop"); pop.textContent = "";
+    var keys = Object.keys(saved).sort(function (a, b) { return saved[b].d - saved[a].d; });
+    var view = el("button", F.saved ? "secondary" : "primary", F.saved ? "Back to all news" : "Show all saved news (" + keys.length + ")");
+    view.type = "button";
+    view.addEventListener("click", function () { F.saved = !F.saved; closeAll(); changed(false); });
+    pop.appendChild(view);
+    pop.appendChild(el("h4", "", "Saved stories"));
+    if (!keys.length) pop.appendChild(el("div", "empty-note", "Nothing saved yet. Tap the ☆ on any story."));
+    keys.forEach(function (k) {
+      var s = saved[k], row = el("div", "item");
+      var src = safeImg(s.i);
+      if (src) { var im = el("img"); im.alt = ""; im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.src = src;
+        im.addEventListener("error", function () { im.style.visibility = "hidden"; }); row.appendChild(im); }
+      else { var ph = el("span", "ph"); ph.style.background = "linear-gradient(135deg, var(--accent), #2b2350)"; row.appendChild(ph); }
+      var go = el("a", "go"); go.href = safeUrl(s.u); go.target = "_blank"; go.rel = "noopener noreferrer";
+      go.appendChild(el("span", "", s.t || "(untitled)"));
+      go.appendChild(el("small", "", s.s + " · " + ago(s.d)));
+      var x = el("button", "x", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove from saved");
+      x.addEventListener("click", function () { delete saved[k]; saveSaved(); render(); drawSavedNews(); });
+      row.appendChild(go); row.appendChild(x); pop.appendChild(row);
+    });
+  }
+
   // ---- start up -----------------------------------------------------------
   function wire() {
-    $("q").value = F.q; $("range").value = F.range; $("sort").value = F.sort;
-    $("from").value = F.from; $("to").value = F.to;
-    $("custom").hidden = F.range !== "custom";
+    syncControls();
     var t;
-    $("q").addEventListener("input", function () { clearTimeout(t); t = setTimeout(function () { F.q = $("q").value; changed(false); }, 150); });
+    $("q").addEventListener("input", function () { clearTimeout(t); t = setTimeout(function () { F.q = $("q").value.trim(); changed(false); }, 200); });
     $("charq").addEventListener("input", render);
-    $("sort").onchange = function () { F.sort = $("sort").value; changed(false); };
-    $("range").onchange = function () { F.range = $("range").value; $("custom").hidden = F.range !== "custom"; changed(true); };
-    $("from").onchange = function () { F.from = $("from").value; changed(true); };
-    $("to").onchange = function () { F.to = $("to").value; changed(true); };
-    $("filters").open = window.innerWidth > 700;
+    $("sort").addEventListener("change", function () { F.sort = $("sort").value; changed(false); });
+    $("range").addEventListener("change", function () { F.range = $("range").value; $("custom").hidden = F.range !== "custom"; changed(true); });
+    $("from").addEventListener("change", function () { F.from = $("from").value; changed(true); });
+    $("to").addEventListener("change", function () { F.to = $("to").value; changed(true); });
+    $("filtersBtn").addEventListener("click", function () { openMenu("filtersBtn", "filters"); });
+    $("presetsBtn").addEventListener("click", function () { openMenu("presetsBtn", "presetsPop", drawPresets); });
+    $("newsBtn").addEventListener("click", function () { openMenu("newsBtn", "newsPop", drawSavedNews); });
+    $("doneBtn").addEventListener("click", function () { closeAll(); });
+    $("clearAll").addEventListener("click", clearFilters);
+    // click outside the header, or press Escape, to close any open drop-down
+    document.addEventListener("click", function (e) {
+      if (e.target.isConnected && !$("top").contains(e.target)) closeAll();  // chips re-render, so ignore detached targets
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAll(); });
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") store(false, "cw-last", String(Date.now()));
     });
@@ -398,12 +590,11 @@
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (idx) {
       index = idx;
-      $("sub").textContent = idx.total.toLocaleString() + " stories saved · updated " + ago(Date.parse(idx.updated) / 1000);
       wire();
       ensureData(render);
     })
     .catch(function () {
-      $("sub").textContent = "Couldn’t load the story data. Has the workflow run yet?";
+      $("info").textContent = "Couldn’t load the story data. Has the workflow run yet?";
     });
 })();
 </script>
