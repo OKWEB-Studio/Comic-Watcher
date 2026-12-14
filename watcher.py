@@ -31,23 +31,22 @@ NTFY_TOPIC = (os.environ.get("NTFY_TOPIC") or PLACEHOLDER_TOPIC).strip()
 # Feeds to watch. Open each one in a browser once to check it still works,
 # and add your favourite shops/blogs here.
 FEEDS = {
-    # --- Comic news sites (names must match backfill.py's WP_SOURCES) ---
+    # Names must match backfill.py's WP_SOURCES so history and new stories share a label.
+    # A "!" line in the Actions log means a feed failed; remove or fix it here.
     "Bleeding Cool": "https://bleedingcool.com/feed/",
     "CBR": "https://www.cbr.com/feed/",
     "Comicbook.com": "https://comicbook.com/feed/",
-    "Newsarama": "https://www.newsarama.com/feeds.xml",
     "Downthetubes (UK comics)": "https://downthetubes.net/feed/",
     "AIPT": "https://aiptcomics.com/feed/",
     "Comics Beat": "https://www.comicsbeat.com/feed/",
-    "Multiversity": "https://multiversitycomics.com/feed/",
-    "Previews World": "https://www.previewsworld.com/Home/1/1/71/952?format=rss",
-    # --- Reddit (often blocked from GitHub's servers; works from a home computer) ---
-    "Reddit r/DCcomics": "https://www.reddit.com/r/DCcomics/new/.rss",
-    "Reddit r/comicbooks": "https://www.reddit.com/r/comicbooks/new/.rss",
-    "Reddit r/comicbookcollecting": "https://www.reddit.com/r/comicbookcollecting/new/.rss",
-    "Reddit r/ukcomics": "https://www.reddit.com/r/ukcomics/new/.rss",
-    "Reddit search: Forbidden Planet": "https://www.reddit.com/search.rss?q=%22forbidden+planet%22&sort=new",
-    "Reddit search: signed edition": "https://www.reddit.com/search.rss?q=%22signed+edition%22+DC&sort=new",
+    "ComicsAlliance": "https://comicsalliance.com/feed/",
+    "Smash Pages": "https://smashpages.net/feed",
+    "2000 AD": "https://2000ad.com/feed",
+    "ScreenRant Comics": "https://screenrant.com/feed/comics/",
+    "GamesRadar DC": "https://www.gamesradar.com/uk/feeds/tag/dc-comics/",
+    "GamesRadar Marvel": "https://www.gamesradar.com/uk/feeds/tag/marvel-comics/",
+    # Reddit blocks GitHub's servers (404/429), so it's left out. If you later run this on
+    # your own computer, add feeds like "https://www.reddit.com/r/DCcomics/new/.rss".
 }
 
 # Only stories published within this many hours trigger a phone alert, so adding a new

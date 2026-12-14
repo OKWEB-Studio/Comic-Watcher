@@ -21,9 +21,10 @@ WP_SOURCES = {
     "Bleeding Cool": "https://bleedingcool.com",
     "Downthetubes (UK comics)": "https://downthetubes.net",
     "Comics Beat": "https://www.comicsbeat.com",
-    "Multiversity": "https://multiversitycomics.com",
     "AIPT": "https://aiptcomics.com",
-    "CBR": "https://www.cbr.com",
+    "ComicsAlliance": "https://comicsalliance.com",
+    "Smash Pages": "https://smashpages.net",
+    "2000 AD": "https://2000ad.com",
 }
 
 PER_PAGE = 100
