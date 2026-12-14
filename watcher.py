@@ -234,6 +234,21 @@ def run_test() -> None:
     print(f"Test sent: {ok_feeds}/{len(FEEDS)} feeds ok, {len(hits)} stories pushed.")
 
 
+def entry_image(entry):
+    """Prefer RSS media thumbnails, then image enclosures and HTML image tags."""
+    for field in ("media_content", "media_thumbnail", "enclosures"):
+        for media in entry.get(field, []) or []:
+            url = media.get("url", "")
+            if url.startswith("https://") and (field != "enclosures" or media.get("type", "").startswith("image/")):
+                return url
+    import html as html_lib
+    for field in ("summary", "content"):
+        value = entry.get(field, "")
+        if isinstance(value, list): value = " ".join(x.get("value", "") for x in value)
+        match = re.search(r"<img[^>]+src=[\"'](https://[^\"']+)", value, re.I)
+        if match: return html_lib.unescape(match.group(1))
+    return ""
+
 def entry_time(entry):
     stamp = entry.get("published_parsed") or entry.get("updated_parsed")
     return calendar.timegm(stamp) if stamp else None
@@ -273,6 +288,7 @@ def main() -> None:
                 "s": source,
                 "d": ts or now,
                 "x": clean_text(entry.get("summary", ""), 220),
+                "i": entry_image(entry),
             }
             if not store.add(rec):
                 continue

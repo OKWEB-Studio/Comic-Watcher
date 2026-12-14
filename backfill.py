@@ -70,6 +70,7 @@ def _to_record(post: dict, source: str):
         "s": source,
         "d": ts,
         "x": clean_text((post.get("excerpt") or {}).get("rendered", ""), 220),
+        "i": ((post.get("_embedded") or {}).get("wp:featuredmedia") or [{}])[0].get("source_url", ""),
     }
 
 
@@ -97,7 +98,7 @@ def run_backfill(store: Store, days: int = 365, minutes: int = 120) -> None:
                 return
             params = {
                 "per_page": PER_PAGE, "after": cutoff, "order": "desc", "orderby": "date",
-                "_fields": "date,date_gmt,link,title,excerpt",
+                "_embed": "wp:featuredmedia",
             }
             if before:
                 params["before"] = before
