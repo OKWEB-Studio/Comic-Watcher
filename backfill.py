@@ -14,6 +14,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
+from images import tidy
 from store import Store, clean_text, norm_link
 
 # Source name must match the name used in FEEDS in watcher.py
@@ -64,14 +65,20 @@ def _to_record(post: dict, source: str):
         ts = int(datetime.fromisoformat(gmt).replace(tzinfo=timezone.utc).timestamp())
     except ValueError:
         return None
-    return {
+    rec = {
         "t": clean_text((post.get("title") or {}).get("rendered", ""), 300),
         "u": link,
         "s": source,
         "d": ts,
         "x": clean_text((post.get("excerpt") or {}).get("rendered", ""), 220),
-        "i": ((post.get("_embedded") or {}).get("wp:featuredmedia") or [{}])[0].get("source_url", ""),
     }
+    img = tidy(post.get("jetpack_featured_media_url") or "")
+    if not img:
+        media = ((post.get("_embedded") or {}).get("wp:featuredmedia") or [{}])[0] or {}
+        img = tidy(media.get("source_url", "")) if isinstance(media, dict) else ""
+    if img:
+        rec["i"] = img
+    return rec
 
 
 def run_backfill(store: Store, days: int = 365, minutes: int = 120) -> None:
@@ -98,6 +105,7 @@ def run_backfill(store: Store, days: int = 365, minutes: int = 120) -> None:
                 return
             params = {
                 "per_page": PER_PAGE, "after": cutoff, "order": "desc", "orderby": "date",
+                "_fields": "date,date_gmt,link,title,excerpt,jetpack_featured_media_url,_links,_embedded",
                 "_embed": "wp:featuredmedia",
             }
             if before:

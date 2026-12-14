@@ -6,7 +6,8 @@ data/index.json that tells the website which months exist. The website loads onl
 the months it needs, so a year of history stays quick.
 
 Each story is a compact record:
-  t = title, u = link, s = source name, d = published time (unix seconds), x = short summary
+  t = title, u = link, s = source name, d = published time (unix seconds), x = short summary,
+  i = image URL ("" = none found)
 """
 
 import html
@@ -70,6 +71,16 @@ class Store:
         month[rec["u"]] = rec
         self.dirty.add(key)
         return True
+
+    def recent(self, months: int = 2):
+        """Yield (month_key, {link: record}) for the newest months, loading them if needed."""
+        keys = {p.stem for p in self.root.iterdir() if _MONTH_FILE.match(p.name)} | set(self.months)
+        for key in sorted(keys, reverse=True)[:months]:
+            yield key, self._load(key)
+
+    def touch(self, key: str) -> None:
+        """Mark a month as changed so save() writes it."""
+        self.dirty.add(key)
 
     # -- small key/value state (backfill progress etc.) --
     def load_state(self) -> dict:

@@ -17,6 +17,7 @@ import urllib.request
 
 import feedparser  # pip install feedparser
 
+from images import fill_images, image_from_html, tidy
 from store import Store, clean_text, norm_link
 
 # ---------------------------------------------------------------------------
@@ -234,20 +235,25 @@ def run_test() -> None:
     print(f"Test sent: {ok_feeds}/{len(FEEDS)} feeds ok, {len(hits)} stories pushed.")
 
 
-def entry_image(entry):
-    """Prefer RSS media thumbnails, then image enclosures and HTML image tags."""
-    for field in ("media_content", "media_thumbnail", "enclosures"):
-        for media in entry.get(field, []) or []:
-            url = media.get("url", "")
-            if url.startswith("https://") and (field != "enclosures" or media.get("type", "").startswith("image/")):
+def entry_image(entry) -> str:
+    """Picture supplied by the feed itself (media tags, enclosures, or an <img> in the post)."""
+    for field in ("media_content", "media_thumbnail"):
+        for media in entry.get(field) or []:
+            url = tidy(media.get("url", ""))
+            if url and media.get("medium", "image") == "image":
                 return url
-    import html as html_lib
-    for field in ("summary", "content"):
-        value = entry.get(field, "")
-        if isinstance(value, list): value = " ".join(x.get("value", "") for x in value)
-        match = re.search(r"<img[^>]+src=[\"'](https://[^\"']+)", value, re.I)
-        if match: return html_lib.unescape(match.group(1))
+    for link in entry.get("links") or []:
+        if link.get("rel") == "enclosure" and str(link.get("type", "")).startswith("image/"):
+            url = tidy(link.get("href", ""))
+            if url:
+                return url
+    bits = [entry.get("summary", "")] + [c.get("value", "") for c in entry.get("content") or []]
+    url = image_from_html(" ".join(bits), entry.get("link", ""))
+    # skip tracking pixels / emoji / avatars that sometimes appear in feed HTML
+    if url and not re.search(r"gravatar|emoji|pixel|feedburner|stats\.wp|1x1", url, re.I):
+        return url
     return ""
+
 
 def entry_time(entry):
     stamp = entry.get("published_parsed") or entry.get("updated_parsed")
@@ -288,8 +294,10 @@ def main() -> None:
                 "s": source,
                 "d": ts or now,
                 "x": clean_text(entry.get("summary", ""), 220),
-                "i": entry_image(entry),
             }
+            img = entry_image(entry)
+            if img:
+                rec["i"] = img  # otherwise fill_images() reads it from the article page
             if not store.add(rec):
                 continue
             added += 1
@@ -299,6 +307,11 @@ def main() -> None:
                     alerts += 1
                     print(f"ALERT [{source}] {rec['t']}")
                     push(f"[{tag}] {source}: {rec['t']}", rec["t"], link)
+
+    try:
+        fill_images(store)
+    except Exception as e:  # never lose the news because of pictures
+        print(f"! image fill failed: {e}")
 
     store.save()
     print(f"Done: {added} new stories saved, {alerts} phone alerts sent.")
