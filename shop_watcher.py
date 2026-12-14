@@ -10,7 +10,7 @@ import re
 import urllib.request
 from pathlib import Path
 
-from watcher import COLLECTABLE_WORDS, HIGH_PRIORITY, push
+from watcher import BROAD_TITLES, COLLECTABLE_WORDS, HIGH_PRIORITY, push
 
 BASE = "https://forbiddenplanet.com"
 
@@ -40,6 +40,9 @@ def fetch(url: str) -> str:
 def worth_alerting(slug_text: str, implies_dc: bool) -> bool:
     t = slug_text.lower().replace("-", " ")
     if any(re.search(p, t) for p in HIGH_PRIORITY):
+        return True
+    # a new listing for a series you collect (Batman, The Flash, Justice League...)
+    if any(re.search(p, t) for p in BROAD_TITLES):
         return True
     is_dc = implies_dc or any(re.search(p, t) for p in DC_HINTS)
     collectable = any(re.search(p, t) for p in COLLECTABLE_WORDS)

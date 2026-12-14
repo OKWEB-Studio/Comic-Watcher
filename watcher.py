@@ -1,19 +1,23 @@
 """
-Comic news watcher.
-Checks RSS feeds for DC / Justice League news, signed editions, mystery bags etc.
-and sends a push notification to your phone via ntfy.sh when something new matches.
+Comic news collector + phone alerts.
+
+Every run it:
+  1. reads each feed in FEEDS and saves any new story to the story store
+     (the website reads these, and lets anyone filter by character, source, type...)
+  2. sends a phone push (via ntfy.sh) for NEW stories that match YOUR alert rules below
+  3. with BACKFILL=1, first downloads up to a year of history (see backfill.py)
 """
 
-import html
-import json
+import calendar
 import os
 import re
+import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
-from pathlib import Path
 
 import feedparser  # pip install feedparser
+
+from store import Store, clean_text, norm_link
 
 # ---------------------------------------------------------------------------
 # SETTINGS - edit these
@@ -27,18 +31,8 @@ NTFY_TOPIC = (os.environ.get("NTFY_TOPIC") or PLACEHOLDER_TOPIC).strip()
 # Feeds to watch. Open each one in a browser once to check it still works,
 # and add your favourite shops/blogs here.
 FEEDS = {
-    # --- Reddit (often first for signed editions and mystery bags) ---
-    "Reddit r/DCcomics": "https://www.reddit.com/r/DCcomics/new/.rss",
-    "Reddit r/comicbooks": "https://www.reddit.com/r/comicbooks/new/.rss",
-    "Reddit r/comicbookcollecting": "https://www.reddit.com/r/comicbookcollecting/new/.rss",
-    "Reddit r/ukcomics": "https://www.reddit.com/r/ukcomics/new/.rss",
-    "Reddit search: Forbidden Planet": "https://www.reddit.com/search.rss?q=%22forbidden+planet%22&sort=new",
-    "Reddit search: signed edition": "https://www.reddit.com/search.rss?q=%22signed+edition%22+DC&sort=new",
-    "Reddit search: Justice League special": "https://www.reddit.com/search.rss?q=%22justice+league%22+special+edition&sort=new",
-    # --- Comic news sites ---
-    "Bleeding Cool": "https://bleedingcool.com/comics/feed/",
-    "Bleeding Cool DC": "https://bleedingcool.com/comics/comics-publishers/dc-comics/feed/",
-    "Bleeding Cool: Forbidden Planet": "https://bleedingcool.com/tag/forbidden-planet/feed/",
+    # --- Comic news sites (names must match backfill.py's WP_SOURCES) ---
+    "Bleeding Cool": "https://bleedingcool.com/feed/",
     "CBR": "https://www.cbr.com/feed/",
     "Comicbook.com": "https://comicbook.com/feed/",
     "Newsarama": "https://www.newsarama.com/feeds.xml",
@@ -47,7 +41,18 @@ FEEDS = {
     "Comics Beat": "https://www.comicsbeat.com/feed/",
     "Multiversity": "https://multiversitycomics.com/feed/",
     "Previews World": "https://www.previewsworld.com/Home/1/1/71/952?format=rss",
+    # --- Reddit (often blocked from GitHub's servers; works from a home computer) ---
+    "Reddit r/DCcomics": "https://www.reddit.com/r/DCcomics/new/.rss",
+    "Reddit r/comicbooks": "https://www.reddit.com/r/comicbooks/new/.rss",
+    "Reddit r/comicbookcollecting": "https://www.reddit.com/r/comicbookcollecting/new/.rss",
+    "Reddit r/ukcomics": "https://www.reddit.com/r/ukcomics/new/.rss",
+    "Reddit search: Forbidden Planet": "https://www.reddit.com/search.rss?q=%22forbidden+planet%22&sort=new",
+    "Reddit search: signed edition": "https://www.reddit.com/search.rss?q=%22signed+edition%22+DC&sort=new",
 }
+
+# Only stories published within this many hours trigger a phone alert, so adding a new
+# feed or running a backfill never floods your phone with old news.
+ALERT_WINDOW_HOURS = 8
 
 # Push priority for EVERY alert: "default", "high" or "urgent" (urgent = loudest).
 ALERT_PRIORITY = "urgent"
@@ -130,8 +135,6 @@ IGNORE = [
 
 DC_WORDS = DC_FAMILY  # kept so older code that refers to DC_WORDS still works
 
-SEEN_FILE = Path(__file__).with_name("seen.json")
-STORIES_FILE = Path(__file__).with_name("docs") / "stories.json"  # feeds the website
 
 # ---------------------------------------------------------------------------
 
@@ -232,39 +235,9 @@ def run_test() -> None:
     print(f"Test sent: {ok_feeds}/{len(FEEDS)} feeds ok, {len(hits)} stories pushed.")
 
 
-def load_stories() -> dict:
-    try:
-        return {s["id"]: s for s in json.loads(STORIES_FILE.read_text())}
-    except Exception:
-        return {}
-
-
-def make_story(uid, entry, source, tag) -> dict:
+def entry_time(entry):
     stamp = entry.get("published_parsed") or entry.get("updated_parsed")
-    published = datetime(*stamp[:6], tzinfo=timezone.utc).isoformat() if stamp else None
-    summary = html.unescape(re.sub(r"<[^>]+>", " ", entry.get("summary", "") or ""))
-    summary = re.sub(r"\s+", " ", summary).strip()[:280]
-    return {
-        "id": uid,
-        "title": html.unescape(entry.get("title", "") or "").strip(),
-        "link": entry.get("link", ""),
-        "source": source,
-        "tag": tag,
-        "published": published,
-        "added": datetime.now(timezone.utc).isoformat(),
-        "summary": summary,
-    }
-
-
-def save_stories(stories: dict) -> None:
-    def when(s):
-        return s.get("published") or s["added"]
-    ordered = sorted(stories.values(), key=when, reverse=True)
-    tagged = [s for s in ordered if s["tag"]][:3000]
-    other = [s for s in ordered if not s["tag"]][:1000]
-    keep = sorted(tagged + other, key=when, reverse=True)
-    STORIES_FILE.parent.mkdir(exist_ok=True)
-    STORIES_FILE.write_text(json.dumps(keep, ensure_ascii=False, separators=(",", ":")))
+    return calendar.timegm(stamp) if stamp else None
 
 
 def main() -> None:
@@ -272,45 +245,48 @@ def main() -> None:
         run_test()
         return
 
-    seen = set(json.loads(SEEN_FILE.read_text())) if SEEN_FILE.exists() else set()
-    new_seen = set(seen)
-    stories = load_stories()
+    store = Store()
 
+    if os.environ.get("BACKFILL") == "1":
+        from backfill import run_backfill
+        run_backfill(store, days=365, minutes=int(os.environ.get("BACKFILL_MINUTES", "120")))
+
+    now = int(time.time())
+    added = alerts = 0
     for source, url in FEEDS.items():
         try:
             feed = get_feed(url)
         except Exception as e:
             print(f"! {source} failed: {e}")
             continue
-
-        marker = f"__init__:{source}"
-        feed_is_new = marker not in seen  # first time we've looked at this feed
-        if feed.entries:
-            new_seen.add(marker)
-        else:
+        if not feed.entries:
             print(f"! {source}: no entries (feed may be wrong or blocked)")
+            continue
 
-        for entry in feed.entries[:40]:
-            uid = entry.get("id") or entry.get("link")
-            if not uid:
+        for entry in feed.entries[:60]:
+            link = norm_link(entry.get("link") or entry.get("id") or "")
+            if not link:
                 continue
-
-            text = f"{entry.get('title', '')} {entry.get('summary', '')}"
-            tag = classify(text)
-            if uid not in stories:  # keep EVERYTHING for the website, matched or not
-                stories[uid] = make_story(uid, entry, source, tag)
-            if uid in seen:
+            ts = entry_time(entry)
+            rec = {
+                "t": clean_text(entry.get("title", ""), 300),
+                "u": link,
+                "s": source,
+                "d": ts or now,
+                "x": clean_text(entry.get("summary", ""), 220),
+            }
+            if not store.add(rec):
                 continue
-            new_seen.add(uid)
-            if tag and not feed_is_new:
-                print(f"ALERT [{source}] {entry.get('title')}")
-                push(f"[{tag}] {source}: {entry.get('title', '')}", entry.get("title", ""), entry.get("link", ""))
+            added += 1
+            if ts and now - ts < ALERT_WINDOW_HOURS * 3600:
+                tag = classify(f"{rec['t']} {rec['x']}")
+                if tag:
+                    alerts += 1
+                    print(f"ALERT [{source}] {rec['t']}")
+                    push(f"[{tag}] {source}: {rec['t']}", rec["t"], link)
 
-    # A feed's first look just records what's already out there (no flood of pings).
-    markers = {s for s in new_seen if s.startswith("__init__:")}
-    rest = sorted(new_seen - markers)[-4000:]
-    SEEN_FILE.write_text(json.dumps(sorted(markers) + rest))
-    save_stories(stories)
+    store.save()
+    print(f"Done: {added} new stories saved, {alerts} phone alerts sent.")
 
 
 if __name__ == "__main__":
